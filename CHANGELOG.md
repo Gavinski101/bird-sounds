@@ -2,7 +2,7 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
-## 2.2.5 → 2.2.6 (2026-11-28)
+## 2.2.6 (2026-11-28)
 - Behind the scenes: each day's answers record right/wrong, medal checks, newly mastered birds and the app version, so the owner's report can compare versions.
 
 ## 2.2.5 (2026-11-28)
