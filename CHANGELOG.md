@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.2.5 (2026-11-28)
+- At most 30 birds are being learnt at once, however many are in play, so each comes round often enough to master. The rest wait their turn.
+- Experienced level starts with 40 birds (was all of them). "Add all birds now" removed from Progress.
+
 ## 2.2.4 (2026-11-28)
 - Faster to bronze: 3 right in a row (the last one from memory) masters a bird. 2 right picks in a row now end the choices.
 - Confused pairs come up much less often (every 75 cards instead of 25) once one of the two birds is mastered, and stop when both are.

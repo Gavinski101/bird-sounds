@@ -197,6 +197,22 @@ function play(state, knows, cards) {
   assert.equal(s.pool.length, 100);
 }
 
+// Working set: with every bird in play and no intros, only ACTIVE_MAX learning birds are tested,
+// so birds come round often enough to be mastered.
+{
+  const s = L.newState();
+  L.ensurePool(s, species, { all: true });
+  const tested = new Set();
+  for (let i = 0; i < 150; i++) {
+    const c = L.nextCard(s, species, rand, { intros: false });
+    if (!s.birds[c.id].m) tested.add(c.id);
+    L.answer(s, species, c.id, { correct: true, level: c.level }, rand);
+  }
+  assert.ok(L.summary(s, species).mastered > 20, `birds get mastered (${L.summary(s, species).mastered})`);
+  const waiting = s.pool.filter((id) => !s.birds[id].intro).length;
+  assert.ok(waiting > 0 || L.summary(s, species).mastered > 60, 'the rest wait their turn');
+}
+
 // Mix-ups: recorded both ways, and a confused pair gets a compare card.
 {
   const s = L.newState();

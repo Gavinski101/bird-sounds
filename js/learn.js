@@ -18,6 +18,10 @@ export const START_POOL = 20;
 export const MASTER_SCORE = 6;
 export const MIN_LEARNING = 8;   // unlock more birds when fewer than this are still being learned
 export const UNLOCK_STEP = 5;
+// Working set (v2.2.5): at most this many met-but-unmastered birds are tested at once, however
+// many are in play. A tester with 362 birds in play had 0 mastered after 156 answers: each
+// bird came round too rarely to learn. The rest wait (in play order) until some are mastered.
+export const ACTIVE_MAX = 30;
 export const FIRST_INTERVAL = 15;
 export const MAX_INTERVAL = 400;
 export const REVIEW_SHARE = 0.25;
@@ -184,19 +188,23 @@ function drawCard(state, species, rand, { intros = false } = {}) {
       if (!intros) state.sinceIntro = 0;
     }
   }
+  const inArea = new Set(species.map((sp) => sp.id));
+  const active = activeSet(state, inArea);
   if (!intros) {
     for (const id of state.pool) {
+      if (!inArea.has(id)) continue;
       const b = bird(state, id);
-      if (!b.intro) { b.intro = true; b.due = state.n; }
+      if (!b.intro && active.size < ACTIVE_MAX) { b.intro = true; b.due = state.n; active.add(id); }
     }
   }
-  const inArea = new Set(species.map((sp) => sp.id));
-  const pool = state.pool.filter((id) => inArea.has(id)).map((id) => [id, bird(state, id)]);
+  // Learning birds outside the working set wait; mastered birds keep their checks.
+  const pool = state.pool.filter((id) => inArea.has(id) && (bird(state, id).m || !bird(state, id).intro || active.has(id)))
+    .map((id) => [id, bird(state, id)]);
   const notLast = pool.filter(([id]) => id !== state.lastId || pool.length === 1);
   const due = notLast.filter(([, b]) => b.intro && b.due <= state.n);
   const learningDue = due.filter(([, b]) => !b.m).sort((a, b) => a[1].due - b[1].due);
   const masteredDue = due.filter(([, b]) => b.m);
-  const fresh = pool.filter(([, b]) => !b.intro && !(b.skipTo > state.n)); // skipped new birds wait
+  const fresh = active.size < ACTIVE_MAX ? pool.filter(([, b]) => !b.intro && !(b.skipTo > state.n)) : []; // skipped new birds wait
 
   // Struggling = met, not mastered, and missed at least as often as got right.
   const struggling = pool.filter(([, b]) => isStruggling(b)).length;
@@ -232,6 +240,15 @@ function drawCard(state, species, rand, { intros = false } = {}) {
   // Nothing due: take whichever bird is due soonest.
   const soonest = notLast.filter(([, b]) => b.intro).sort((a, b) => a[1].due - b[1].due)[0];
   return { id: (soonest || pool[0])[0], intro: !soonest };
+}
+
+// The working set: met, unmastered birds in the current area, at most ACTIVE_MAX. Birds already
+// answered come first (keep going with what you started), then play order.
+function activeSet(state, inArea) {
+  const learning = state.pool.filter((id) => inArea.has(id) && bird(state, id).intro && !bird(state, id).m);
+  if (learning.length <= ACTIVE_MAX) return new Set(learning);
+  const tried = (id) => { const b = bird(state, id); return (b.right || 0) + (b.wrong || 0) > 0; };
+  return new Set([...learning.filter(tried), ...learning.filter((id) => !tried(id))].slice(0, ACTIVE_MAX));
 }
 
 function tick(state, id) {

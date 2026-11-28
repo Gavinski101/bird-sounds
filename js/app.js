@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.2.4';
+const VERSION = '2.2.5';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -821,7 +821,7 @@ const TIPS = {
     learning: "Learning: you've met this bird and are being tested on it.",
     new: "New: in your study set, but you haven't met it yet. It will be introduced soon.",
     later: "Later: you've met this bird, but it's set aside for now because easier birds come first in the current order. Your progress is kept and it comes back when the order reaches it.",
-    locked: 'Not yet: not in your study set. Added as you master other birds, or use Progress, Add all birds now.',
+    locked: 'Not yet: not in your study set. Added as you master other birds.',
   },
 };
 
@@ -2263,18 +2263,9 @@ function renderProgress() {
     Each right answer adds points toward mastered: +2 clean, +1 with a clue, all in one total; 6 points = mastered (a miss takes 2 off). Silver and gold then need 4 points each.
     When fewer than 8 birds are still being learned, the next 5 are added, and a new bird joins at least every 15 cards. While 3 or more birds you've met are still a struggle (score at zero or below), that slows to one every 30 cards, so you can catch up on them first.
     Missed birds come back after a few cards (a bird missed twice in a row rests a bit longer); mastered birds come back less and less often. Change the order in Settings.</p>
-    ${s.inPlay < species.length ? '<button class="btn block ghost" id="unlockAll">Add all birds now</button>' : ''}
   </div>
   <p class="small muted" style="text-align:center">${s.answered} answers so far</p>`;
   $('progress').innerHTML = html;
-  const u = $('unlockAll');
-  if (u) u.addEventListener('click', () => {
-    if (!confirm(`Add all ${species.length} birds to your study set now?`)) return;
-    L.ensurePool(S.learn, species, { all: true });
-    save();
-    renderProgress();
-    renderTop();
-  });
 }
 
 $('progress').addEventListener('click', (e) => {
@@ -2949,7 +2940,7 @@ const LEVELS = {
   new: { label: 'New to bird calls', desc: 'Start with 10 birds. Each new bird is introduced before you are tested on it.', pool: 10, intros: true },
   some: { label: 'I know a few calls', desc: 'Start with 20 birds, with an introduction for each new one.', pool: 20, intros: true },
   good: { label: 'I know most common calls', desc: 'Start with 40 birds, with introductions.', pool: 40, intros: true },
-  expert: { label: 'Experienced', desc: 'All birds in play from the start, no introductions, and varied recordings from the start: a bird you master earns silver straight away.', pool: 0, intros: false, startLevel: 2 },
+  expert: { label: 'Experienced', desc: 'Start with 40 birds, no introductions, and varied recordings from the start: a bird you master earns silver straight away.', pool: 40, intros: false, startLevel: 2 },
 };
 
 const overlayOpen = () => !$('welcome').hidden || !$('survey').hidden;
