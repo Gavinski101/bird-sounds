@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.2.5';
+const VERSION = '2.2.6';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1655,7 +1655,7 @@ async function grade(correct) {
   flushListen(); // how long they listened before answering
   const hinted = cur.hint > 0;
   const day = new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
-  const event = L.answer(S.learn, species, cur.id, { correct, hinted, pair: cur.pair || null, day, level: cur.level });
+  const event = L.answer(S.learn, species, cur.id, { correct, hinted, pair: cur.pair || null, day, level: cur.level, ver: VERSION });
   // Which recording you answered on: shared totals show which recordings help people. Only
   // level-1 answers: silver/gold play hard recordings on purpose, which would get them dropped.
   const heard = currentRec();

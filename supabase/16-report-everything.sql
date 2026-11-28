@@ -4,6 +4,9 @@
 -- counts, only accounts that share (prefs.privacy.share). Bird names from public.bird_names
 -- (snippet 4). Uses the shared-totals functions (snippets 9 and 15).
 -- Includes medal checks (v2.0.3): how often mastered birds are missed at the next medal's level.
+-- Includes by_app_version / per_day (v2.2.6): learning right %, medal-check miss %, birds newly mastered
+-- and answers per mastered bird, per app version, to see whether each change helped. Days before
+-- v2.2.6 have no version or right/wrong split ("before 2.2.6").
 -- Tip: click the json cell and copy it, or paste it to Claude to read.
 with
 everyone as (select * from public.progress),
@@ -19,7 +22,10 @@ birds as (
   where jsonb_typeof(b.value) = 'object'
 ),
 days as (
-  select p.user_id, d.key::date as day, coalesce((d.value->>'a')::int, 0) as answers, coalesce((d.value->>'m')::int, 0) as mastered
+  select p.user_id, d.key::date as day, coalesce((d.value->>'a')::int, 0) as answers, coalesce((d.value->>'m')::int, 0) as mastered,
+         coalesce((d.value->>'r')::int, 0) as rights, coalesce((d.value->>'w')::int, 0) as wrongs,
+         coalesce((d.value->>'cr')::int, 0) as check_rights, coalesce((d.value->>'cw')::int, 0) as check_wrongs,
+         coalesce((d.value->>'nm')::int, 0) as new_mastered, coalesce(d.value->>'v', 'before 2.2.6') as version
   from p cross join lateral jsonb_each(case when jsonb_typeof(p.data->'learn'->'days') = 'object' then p.data->'learn'->'days' else '{}'::jsonb end) d
   where d.key ~ '^\d{4}-\d{2}-\d{2}$'
 ),
@@ -38,6 +44,23 @@ select jsonb_build_object(
       select jsonb_build_object('week', date_trunc('week', day)::date, 'active_people', count(distinct user_id),
                                 'answers', sum(answers), 'mastered_by_week_end', max(mastered)) as w -- days.m = birds mastered so far that day
       from days where day > current_date - 63 group by date_trunc('week', day)) x),
+
+  'by_app_version', (select coalesce(jsonb_agg(x order by x->>'first_day'), '[]') from (
+      select jsonb_build_object('version', version, 'first_day', min(day), 'last_day', max(day),
+        'people', count(distinct user_id), 'answers', sum(answers),
+        'learning_percent_right', round(100.0 * sum(rights) / nullif(sum(rights + wrongs), 0), 1),
+        'check_percent_wrong', round(100.0 * sum(check_wrongs) / nullif(sum(check_rights + check_wrongs), 0), 1),
+        'new_mastered', sum(new_mastered),
+        'answers_per_new_mastered', round(sum(answers)::numeric / nullif(sum(new_mastered), 0), 1)) as x
+      from days group by version) y),
+
+  'per_day', (select coalesce(jsonb_agg(x order by x->>'day' desc), '[]') from (
+      select jsonb_build_object('day', day, 'versions', string_agg(distinct version, ', '),
+        'people', count(distinct user_id), 'answers', sum(answers),
+        'learning_percent_right', round(100.0 * sum(rights) / nullif(sum(rights + wrongs), 0), 1),
+        'check_percent_wrong', round(100.0 * sum(check_wrongs) / nullif(sum(check_rights + check_wrongs), 0), 1),
+        'new_mastered', sum(new_mastered)) as x
+      from days where day > current_date - 21 group by day) y),
 
   'progress_per_person', (select coalesce(jsonb_agg(x order by (x->>'answered')::int desc), '[]') from (
       select jsonb_build_object(

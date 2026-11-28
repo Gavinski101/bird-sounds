@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.2.5 → 2.2.6 (2026-11-28)
+- Behind the scenes: each day's answers record right/wrong, medal checks, newly mastered birds and the app version, so the owner's report can compare versions.
+
 ## 2.2.5 (2026-11-28)
 - At most 30 birds are being learnt at once, however many are in play, so each comes round often enough to master. The rest wait their turn.
 - Experienced level starts with 40 birds (was all of them). "Add all birds now" removed from Progress.

@@ -306,7 +306,7 @@ export function skip(state, id, species = null) {
 // Returns 'mastered' | 'remembered' | 'medal' | 'slipped' (mastered bird missed) | null.
 // day (YYYY-MM-DD, optional): logs answers and mastered count per day for usage reports.
 // level: the card's level (nextCard's c.level). 'medal' = a silver or gold medal earned.
-export function answer(state, species, id, { correct, hinted = false, pair = null, day = null, level = 1 }, rand = Math.random) {
+export function answer(state, species, id, { correct, hinted = false, pair = null, day = null, level = 1, ver = null }, rand = Math.random) {
   const b = bird(state, id);
   tick(state, id);
   state.sinceIntro++;
@@ -378,17 +378,26 @@ export function answer(state, species, id, { correct, hinted = false, pair = nul
     // birds don't take over the session.
     b.due = state.n + (b.missRun >= 2 ? MISS_REST : 3) + Math.floor(rand() * 3);
   }
-  if (day) logDay(state, day);
+  if (day) logDay(state, day, { correct, level, event, ver });
   ensurePool(state, species);
   return event;
 }
 
 const KEEP_DAYS = 400;
-function logDay(state, day) {
+// Per day (v2.2.6, user: see whether each change helped): a answers, m birds mastered so far,
+// r/w learning answers right/wrong, cr/cw medal checks right/wrong, nm birds newly mastered,
+// v app version that day (the last one used), so report 16 can compare versions.
+function logDay(state, day, { correct = null, level = 1, event = null, ver = null } = {}) {
   const days = (state.days ||= {});
   const d = (days[day] ||= { a: 0, m: 0 });
   d.a++;
   d.m = Object.values(state.birds).filter((x) => x.m).length;
+  if (correct !== null) {
+    const k = level > 1 ? (correct ? 'cr' : 'cw') : (correct ? 'r' : 'w');
+    d[k] = (d[k] || 0) + 1;
+  }
+  if (event === 'mastered') d.nm = (d.nm || 0) + 1;
+  if (ver) d.v = ver;
   const keys = Object.keys(days);
   if (keys.length > KEEP_DAYS) for (const k of keys.sort().slice(0, keys.length - KEEP_DAYS)) delete days[k];
 }
