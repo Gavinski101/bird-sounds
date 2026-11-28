@@ -51,7 +51,8 @@
           <div class="rec-line">
             <button class="link rec-arrow" id="prevRecBtn" aria-label="Previous recording of this bird" title="Previous recording of this bird">‹</button>
             <span id="recInfo">Recording 1 of 2</span>
-            <button class="link rec-arrow" id="otherRecBtn" aria-label="Next recording of this bird" title="Next recording of this bird">›</button>
+            <button class="link rec-other" id="otherRecBtn" aria-label="Another recording of this bird" title="Another recording of this bird">Other recording ›</button>
+            <button class="link rec-flag" id="rateBtn" aria-label="Rate or flag this recording" title="Rate or flag this recording" hidden>⚑</button>
           </div>
           <div class="rec-error" id="recError" hidden>Couldn't load this recording. Check your connection, or try the other recording.</div>
         </div>
@@ -61,9 +62,11 @@
         <div class="reveal" id="reveal" hidden>
           <img class="photo" id="revealPhoto" alt="">
           <div class="reveal-name" id="revealName"></div>
-          <div class="reveal-sci" id="revealSci"></div>
-          <div class="reveal-meta" id="revealMeta"></div>
           <div class="sound-tip" id="revealTip" hidden></div>
+          <details class="more-info" id="moreInfo">
+            <summary>More about this bird</summary>
+            <dl class="info-rows" id="revealMeta"></dl>
+          </details>
           <div class="credit" id="revealCredit"></div>
         </div>
 
@@ -71,7 +74,6 @@
 
         <div class="card-foot">
           <button class="link" id="skipBtn">Later</button>
-          <button class="link" id="rateBtn">⚑ Rate / flag recording</button>
         </div>
       </div>
     </section>
@@ -114,7 +116,7 @@
         <h2>Colours</h2>
         <p class="muted" style="margin-bottom:0">Background</p>
         <div class="theme-opts" id="themeOpts"></div>
-        <p class="muted" style="margin:14px 0 0">Green (buttons, links and highlights)</p>
+        <p class="muted" style="margin:14px 0 0">Button colour</p>
         <div class="theme-opts" id="accentOpts"></div>
       </div>
       <div class="panel">
@@ -125,14 +127,14 @@
       </div>
       <div class="panel">
         <h2>Offline</h2>
-        <p class="muted" id="offlineInfo">Save the sounds and photos of the birds in your study set to this device, so the app works without signal.</p>
+        <p class="muted" id="offlineInfo">Save the sounds and photos of the birds in play to this device, so the app works without signal.</p>
         <div class="progress-line" id="dlProgress" hidden><div id="dlFill"></div></div>
         <div class="btn-row">
           <button class="btn" id="dlBtn">Download for offline</button>
           <button class="btn ghost" id="dlDelete">Delete downloads</button>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" id="codePanel">
         <h2>Move progress without an account</h2>
         <p class="muted">Copy this code, then paste it on the other device and tap Load.</p>
         <textarea id="syncCode" rows="3" spellcheck="false"></textarea>
@@ -183,21 +185,17 @@
   <div class="welcome" id="survey" hidden>
     <div class="welcome-box">
       <h1>A bit about you</h1>
-      <p class="muted">So the app starts at the right level, region and habitats. You can change all of these later in Settings.</p>
+      <p class="muted">Three quick questions so the app starts in the right place. You can change them later in Settings,
+        where you can also pick habitats to focus on.</p>
+      <h2 class="survey-q">Your region</h2>
+      <p class="muted small" style="text-align:left;margin:-4px 0 8px">You learn the birds of this region, commonest first.
+        Pick a whole region or open it (▸) to choose a smaller area inside it.</p>
+      <div class="opts" id="areaOpts"></div>
       <h2 class="survey-q">How well do you know bird calls?</h2>
       <div class="opts" id="levelOpts"></div>
-      <h2 class="survey-q">Which birds first?</h2>
-      <div class="opts" id="orderOpts"></div>
-      <h2 class="survey-q">Any habitats to focus on?</h2>
-      <p class="muted small" style="text-align:left;margin:-4px 0 8px">Their birds come first; the others follow later. Pick none to mix all habitats.</p>
-      <div class="opts hab-grid" id="habOpts"></div>
       <h2 class="survey-q">Bird names</h2>
       <p class="muted small" style="text-align:left;margin:-4px 0 8px">Match the names your field guide or Merlin uses.</p>
       <div class="opts" id="nameOpts"></div>
-      <h2 class="survey-q">Which birds do you want to learn?</h2>
-      <p class="muted small" style="text-align:left;margin:-4px 0 8px">Pick a whole region or open it (▸) to choose a smaller area inside it.
-        The commonest birds there come first.</p>
-      <div class="opts" id="areaOpts"></div>
       <button class="btn block" id="surveyDone">Start learning</button>
       <p class="welcome-ver" data-ver></p>
     </div>
@@ -257,7 +255,7 @@
       <h2 id="rateTitle">This recording</h2>
       <div class="stars" id="stars" role="radiogroup" aria-label="Rating"></div>
       <p class="small" id="starsInfo" style="text-align:center;margin:2px 0 6px"></p>
-      <p class="muted small">5 stars plays this recording first. 1–2 stars swaps it for another one.</p>
+      <p class="muted small">5 ★ plays it first · 4 ★ makes it a study recording · 3 ★ just keeps it · 1–2 ★ swaps it for another recording straight away.</p>
       <p class="small" style="margin:14px 0 0"><b>Flag it</b> <span class="muted">(uses another recording)</span></p>
       <button class="btn block flag-opt ghost" data-flag="atypical"><b>Not its typical sound</b><span>The bird is clear, but this isn't the call you'd know it by.</span></button>
       <button class="btn block flag-opt ghost" data-flag="indistinct"><b>Sounds like other birds</b><span>A generic call, too much like other species to tell apart.</span></button>

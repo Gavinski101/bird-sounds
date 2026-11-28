@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.2.6';
+const VERSION = '2.2.7';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -209,7 +209,7 @@ function renderAccount() {
         <div class="or"><span>or use email</span></div>` : ''}
         <form id="codeForm" method="post" action="#" novalidate>
           <input class="search" id="emailInput" name="email" type="email" autocomplete="username" placeholder="Email address" value="${esc(typed)}" required>
-          <button type="submit" class="btn block" id="codeSubmit">Continue</button>
+          <button type="submit" class="btn block" id="codeSubmit">Email me a code</button>
         </form>
         <p class="small muted">We'll email you a code to sign in, no password needed. New here? This creates your account.
           Signing in saves your progress with your account (see the <a href="privacy.html">privacy policy</a>). You then choose whether your answers also count, anonymously, in shared totals.</p>
@@ -782,16 +782,16 @@ function shuffle(a) {
 }
 
 const TIPS = {
-  order: 'The order new birds join your study set. "Easiest to tell apart first" starts with common birds that have distinctive calls and spreads out birds that sound alike.',
+  order: 'The order new birds come into play. "Easiest to tell apart first" starts with common birds that have distinctive calls and spreads out birds that sound alike.',
   memoryAid: 'A common way birders remember this call. Only shown after you answer.',
   soundsLike: 'Birds you have taken this one for at least twice: from wrong clue choices and your answers to "What did you think it was?".',
   mixUps: 'Pairs you have confused: from wrong picks among clue choices and your answers to "What did you think it was?" after a miss. Play both to compare.',
   hardest: 'Birds you have met and missed at least twice, with the highest share of misses first.',
-  area: 'Your home area. Common to Scarce: how often birders come across each bird around here.',
-  inPlay: "Birds in your study set: the ones you've met plus any waiting to be introduced. More are added as you master these.",
+  area: 'Your region. Common to Scarce: how often birders come across each bird around here.',
+  inPlay: "Birds in play: the ones you've met plus any waiting to be introduced. More are added as you master these.",
   met: "Birds you've been introduced to and are now being tested on (includes mastered ones).",
   confused: 'Birds you have mixed this one up with: from wrong clue choices and what you said you thought it was. Pairs you mix up 2+ times get compare cards.',
-  mastered: "Mastered birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Mastered = birds you've got right enough times to count as known (6 points: each clean right answer +2, with a clue +1, a miss -2, all in one total): each has at least a bronze medal. They still come back now and then, with harder recordings, to earn silver and gold.",
+  mastered: "Mastered birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Mastered = birds you know: 3 right in a row (the last without choices), or 6 points. Each has at least a bronze medal. They still come back now and then, with harder recordings, to earn silver and gold.",
   medal: {
     1: 'Bronze: mastered on its 1-2 study recordings (its typical sound).',
     2: "Silver: also mastered on its varied sounds: random recordings from the bird's other good ones, other calls and songs included.",
@@ -802,14 +802,14 @@ const TIPS = {
     3: 'Gold test: any recording of this bird, in random order. 4 points earns gold: clean right +2, with a clue +1, a miss -1, all in one total. Medals are never taken away.',
   },
   habitat: "Where this bird is usually found. From AVONET (Tobias et al. 2022, CC BY 4.0), plus extra habitats for birds often heard elsewhere too.",
-  habitats: 'Birds of the habitats you pick join your study set first, in the usual order among themselves; the other birds follow after them. Pick none to mix all habitats. Progress on every bird is kept.',
+  habitats: 'Birds of the habitats you pick come into play first, in the usual order among themselves; the other birds follow after them. Pick none to mix all habitats. Progress on every bird is kept.',
   points: 'One total for each bird: a clean right answer adds 2 points, one with a clue adds 1; a miss takes 2 off (1 when picking from the 4 choices). 2 right in a row and it has at least 4 points; 3 right in a row with the last from memory = mastered. 6 points = mastered too. Hinted and clean answers count together, so e.g. 2 clean + 2 with hints is enough.',
   medalAnswers: 'Answers on silver and gold cards. Counted apart, so the harder recordings do not make this bird look hard for others.',
   streak: 'Birds right in a row: now / your record. A miss starts the current run again from 0. Answers with a clue still count.',
   accuracy: 'How many of your last 20 answers were right.',
-  recInfo: "Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. Which recording is playing and what kind of sound it is. The first 1-2 are your study recordings. The ‹ › arrows beside it go through every xeno-canto recording of this bird made in Africa, nearest to your region and best quality first. Rate one 4-5 stars to make it a study recording. ★ 3.8 (5) = everyone's average rating of this recording and how many people rated it.",
+  recInfo: "Which recording of this bird is playing. The first 1-2 are your study recordings. Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. \"Other recording\" (and ‹ to go back) plays another recording of the SAME bird: every xeno-canto recording of it made in Africa, nearest to your region and best quality first. After answering, ⚑ rates or flags this recording; rate one 4-5 stars to make it a study recording. Rated 3.8 (5) = everyone's average rating and how many people rated it.",
   family: 'The bird family this species belongs to.',
-  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it&rsquo;s mastered; after a miss the choices come back. Turn this off in Settings → Playback.',
+  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s mastered; after a miss the choices come back. Turn this off in Settings → Playback.',
   share: 'Optional. When on, your answers, how long recordings took to start and how long you listened, and the birds you mix up are added (with no name and no email) to totals that help everyone: the best recordings are picked, hard birds come later for new learners, and sound-alikes are kept apart. Flags and star ratings you give always count (also anonymous), as you give them on purpose. You still get the benefit of the totals either way. Your progress itself is always saved with your account.',
   soundClue: "A description of this bird's sound. Words from the birds' names are hidden (…) so it doesn't give the answer away.",
   sharedOff: 'Enough of the people who heard this recording flagged it or rated it low that it is no longer used (one person alone only moves it to the back). "Use anyway" brings it back for you.',
@@ -819,9 +819,9 @@ const TIPS = {
   status: {
     mastered: 'Mastered: you know this one. It comes back now and then, with harder recordings to earn silver and gold medals. Once mastered it stays mastered.',
     learning: "Learning: you've met this bird and are being tested on it.",
-    new: "New: in your study set, but you haven't met it yet. It will be introduced soon.",
+    new: "New: in play, but you haven't met it yet. It will be introduced soon.",
     later: "Later: you've met this bird, but it's set aside for now because easier birds come first in the current order. Your progress is kept and it comes back when the order reaches it.",
-    locked: 'Not yet: not in your study set. Added as you master other birds.',
+    locked: 'Not yet in play. Added as you master other birds.',
   },
 };
 
@@ -1501,12 +1501,13 @@ function renderCard() {
 
   const label = $('cardLabel');
   label.className = 'card-label' + (cur.intro || cur.stage === 'compare' ? ' new' : '');
+  // One instruction per card (v2.2.7, user: no repeated instructions); a medal check only adds
+  // its medal as a small badge (explained in the tooltip), not jargon in the title.
   label.textContent = cur.intro ? 'New bird: listen and learn'
     : cur.stage === 'compare' ? 'You mix these two up: compare'
     : shown ? 'Answer'
     : cur.pair ? 'Which of the two is this?'
-    : cur.level > 1 ? `Who's calling? ${MEDAL[cur.level]} ${LEVEL_NAME[cur.level]}`
-    : cur.autoHint ? "Who's calling? Pick one"
+    : cur.level > 1 ? `Who's calling? ${MEDAL[cur.level]}`
     : "Who's calling?";
   if (cur.level > 1 && !shown) label.dataset.tip = TIPS.level[cur.level];
   else if (cur.autoHint && !shown) label.dataset.tip = TIPS.autoChoices;
@@ -1516,12 +1517,13 @@ function renderCard() {
   $('card').classList.toggle('picking', cur.stage === 'guess' && cur.hint > 0 && !!cur.choices);
   // Where it's usually found (user v1.6.8: on the guess card too, as a gentle clue). Not on
   // "which of the two?" tests, where it could give the answer away.
-  const hab = cur.stage === 'guess' && !cur.pair ? habitatChips(cur.id) : '';
+  const hab = cur.stage === 'guess' && !cur.pair && habitatChips(cur.id) ? `<span class="muted small">Usually in:</span> ${habitatChips(cur.id)}` : '';
   $('cardHab').innerHTML = hab;
   $('cardHab').hidden = !hab;
 
-  $('recInfo').dataset.tip = TIPS.recInfo;
   renderRecInfo();
+  // Rate / flag sits by the recording, after answering only (v2.2.7), not on compare cards.
+  $('rateBtn').hidden = !shown || cur.stage === 'compare';
   $('otherRecBtn').disabled = false;
   $('prevRecBtn').disabled = cur.recIdx === 0 && !allRecs[cur.id]; // nothing behind the first until the list is loaded
   $('recError').hidden = true;
@@ -1546,7 +1548,7 @@ function renderCard() {
     const out = new Set(cur.removed || []);
     const clue = hintClue(cur.id, cur.choices);
     ha.innerHTML = (clue ? `<div class="sound-tip" data-tip="${esc(TIPS.soundClue)}"><b>Sound clue:</b> ${esc(clue)}</div>` : '')
-      + `<div class="hint-text">${cur.pair ? 'Which of these two?' : '👇 Tap the bird you hear'}</div>
+      + (cur.pair ? '' : '<div class="hint-text">👇 Tap the bird you hear</div>') + `
       <div class="choices">${cur.choices.map((id) => out.has(id)
         ? `<button class="choice out" disabled>${esc(nm(byId[id]))}</button>`
         : `<button class="choice" data-choice="${id}">${esc(nm(byId[id]))}</button>`).join('')}</div>`;
@@ -1579,8 +1581,15 @@ function renderCard() {
       img.hidden = false;
     } else img.hidden = true;
     $('revealName').textContent = nm(sp);
-    $('revealSci').textContent = sp.sci;
-    $('revealMeta').innerHTML = `<span class="chip" data-tip="${esc(TIPS.family)}">${esc(sp.family)}</span><span class="chip" data-tip="${esc(tierTip(sp))}">${esc(sp.tier)}</span>${chip(L.status(S.learn, sp.id))}${medalChip(sp.id)}${habitatChips(sp.id)}`;
+    // v2.2.7 (user: not everything as the same chips; review: answer card too busy): name, photo
+    // and sound tip up front; the rest in "More about this bird", one labelled row per kind.
+    const row = (k, v, tip = '') => (v ? `<div><dt${tip ? ` data-tip="${esc(tip)}"` : ''}>${k}</dt><dd>${v}</dd></div>` : '');
+    $('revealMeta').innerHTML = row('Scientific name', `<i>${esc(sp.sci)}</i>`)
+      + row('Family', esc(sp.family), TIPS.family)
+      + row('How common here', esc(sp.tier), tierTip(sp))
+      + row('Usually found in', habitatChips(sp.id))
+      + row('Your progress', chip(L.status(S.learn, sp.id)) + medalChip(sp.id));
+    $('moreInfo').open = !!S.prefs.moreInfo;
     $('revealTip').innerHTML = soundTipHtml(sp.id);
     $('revealTip').hidden = !$('revealTip').innerHTML;
     $('revealCredit').innerHTML = (r ? `Sound: ${credit(r)}<br>` : '') + (sp.photo ? photoCredit(sp) : '');
@@ -1590,23 +1599,22 @@ function renderCard() {
   const a = $('actions');
   if (cur.stage === 'intro') {
     // v2.1.4 layout: one full-width main button, smaller choices as links under it.
-    a.innerHTML = '<button class="btn wide" data-act="introDone">Next bird</button><div class="link-row"><button class="link" data-act="skip">Later</button></div>';
+    a.innerHTML = '<button class="btn wide" data-act="introDone">Got it</button><div class="link-row"><button class="link" data-act="skip">Skip for now</button></div>';
   } else if (cur.stage === 'compare') {
-    a.innerHTML = '<button class="btn wide" data-act="compared">Test me later</button>';
-  } else if (cur.stage === 'guess' && cur.pair) {
-    a.innerHTML = '<button class="btn ghost wide" data-act="reveal">Show the bird</button>';
+    a.innerHTML = '<button class="btn wide" data-act="compared">Done listening</button>';
   } else if (cur.stage === 'thought') {
     a.innerHTML = renderThought();
-  } else if (cur.stage === 'guess' && cur.hint > 0) {
-    // Choices showing (v1.9.6, user feedback: the green "Reveal" looked like the listen-only card,
-    // so people pressed it without seeing the choices): no green button, the choices are the answer.
-    a.innerHTML = `<button class="btn ghost wide" data-act="reveal">Show the bird</button>
-      <div class="link-row"><button class="link" data-act="hint" ${cur.hint >= 2 ? 'disabled' : ''}>Another clue</button><button class="link" data-act="skip">Later</button></div>`;
+  } else if (cur.stage === 'guess' && (cur.pair || cur.hint > 0)) {
+    // Choices showing: the choices ARE the answer (v2.2.7, user + review: "Show the bird" here led
+    // to self-grading after 4 choices had been shown, two ways to answer one card). Not knowing =
+    // a miss, shown with the right bird highlighted, no self-grading.
+    a.innerHTML = `<button class="btn ghost wide" data-act="giveUp">I don&rsquo;t know, show me</button>
+      ${cur.pair ? '' : `<div class="link-row"><button class="link" data-act="hint" ${cur.hint >= 2 ? 'disabled' : ''}>Remove 2</button><button class="link" data-act="skip">Skip for now</button></div>`}`;
   } else if (cur.stage === 'guess') {
     a.innerHTML = `<button class="btn wide" data-act="reveal">Show the bird</button>
-      <div class="link-row"><button class="link" data-act="hint">Clue</button><button class="link" data-act="skip">Later</button></div>`;
+      <div class="link-row"><button class="link" data-act="hint">Show 4 choices</button><button class="link" data-act="skip">Skip for now</button></div>`;
   } else if (cur.stage === 'revealed') {
-    a.innerHTML = '<button class="btn good wide" data-act="got">Knew it</button><button class="btn danger wide" data-act="missed">Didn&rsquo;t know</button>';
+    a.innerHTML = '<p class="grade-q">Did you know it?</p><button class="btn good wide" data-act="got">Knew it</button><button class="btn danger wide" data-act="missed">Didn&rsquo;t know</button>';
   } else {
     a.innerHTML = '<button class="btn wide" data-act="next">Next bird</button>';
   }
@@ -1623,7 +1631,7 @@ function renderThought() {
     <input class="search" id="thoughtInput" type="search" placeholder="Type a few letters" autocomplete="off" value="${esc(cur.thought)}">
     <div class="choices">${hits.map((x) => `<button class="choice" data-thought="${x.id}">${esc(nm(x))}</button>`).join('')}</div>
   </div>
-  <button class="btn ghost wide" data-act="next">No idea, next bird</button>`;
+  <button class="btn ghost wide" data-act="next">Skip</button>`;
 }
 
 function makeChoices() {
@@ -1684,6 +1692,14 @@ async function onAction(act) {
   } else if (act === 'reveal') {
     cur.stage = 'revealed';
     renderCard();
+  } else if (act === 'giveUp') {
+    // Choices were showing and they don't know: a miss, answer shown, no self-grading.
+    cur.chose = null;
+    if (!cur.choices) cur.choices = cur.pair ? [cur.id, cur.pair] : makeChoices();
+    cur.stage = 'graded';
+    renderCard();
+    await grade(false);
+    renderCard();
   } else if (act === 'got') {
     await grade(true);
     newCard();
@@ -1741,6 +1757,12 @@ $('hintArea').addEventListener('click', async (e) => {
   renderCard();
   await grade(correct);
   renderCard();
+});
+
+$('moreInfo').addEventListener('toggle', () => {
+  if (!!S.prefs.moreInfo === $('moreInfo').open) return;
+  S.prefs.moreInfo = $('moreInfo').open; // remembered: open it once and it stays open
+  save();
 });
 
 $('playBtn').addEventListener('click', () => {
@@ -1826,9 +1848,12 @@ function renderRecInfo() {
   const total = allRecs[cur.id] ? recs.length : `${recs.length}+`;
   const mine = r && recPref(r).stars;
   const rating = r && (avgRating(r) || (mine ? `★ ${mine} (yours)` : ''));
-  $('recInfo').textContent = `Recording ${Math.min(cur.recIdx, recs.length - 1) + 1} of ${total} · ${r ? r.type : ''}`
-    + (km != null ? ` · ${km < 10 ? 'under 10' : Math.round(km / 10) * 10} km away` : '')
-    + (rating ? ` · ${rating}` : '');
+  // Just which recording (v2.2.7, review: "1 of 2+ · call · 290 km away · ★3.8 (5)" was cryptic);
+  // the details are in its tooltip.
+  $('recInfo').textContent = `Recording ${Math.min(cur.recIdx, recs.length - 1) + 1} of ${total}`;
+  const details = [r?.type, km != null ? `recorded ${km < 10 ? 'under 10' : Math.round(km / 10) * 10} km away` : '', rating ? `rated ${rating}` : '']
+    .filter(Boolean).join(', ');
+  $('recInfo').dataset.tip = (details ? `This one: ${details}. ` : '') + TIPS.recInfo;
 }
 
 // Stars: your own rating; in the rate sheet (big) before you've rated it, everyone's average
@@ -2102,12 +2127,12 @@ function openBird(id) {
     ${others.length ? `<div class="detail-names">Also: ${[...new Set(others)].join(', ')}</div>` : ''}
     ${habitatChips(id) ? `<div class="reveal-meta">${habitatChips(id)}</div>` : ''}
     <div class="reveal-meta"><span class="chip" data-tip="${esc(TIPS.family)}">${esc(sp.family)}</span><span class="chip" data-tip="${esc(tierTip(sp))}">${esc(sp.tier)}</span>${chip(L.status(S.learn, id))}${medalChip(id)}</div>
-    ${b && (b.right || b.wrong) ? `<p class="small muted" style="text-align:center">Right ${b.right} · Missed ${b.wrong}${b.ur || b.uw ? ` <span data-tip="${esc(TIPS.medalAnswers)}">· harder recordings: right ${b.ur || 0} · missed ${b.uw || 0}</span>` : ''}</p>` : ''}
+    ${b && (b.right || b.wrong) ? `<p class="small muted" style="text-align:center">Right ${b.right} · Missed ${b.wrong}${b.ur || b.uw ? ` <span data-tip="${esc(TIPS.medalAnswers)}">· on medal checks: right ${b.ur || 0} · missed ${b.uw || 0}</span>` : ''}</p>` : ''}
     ${medalNextHtml(id)}
     ${soundTipHtml(id) ? `<div class="sound-tip">${soundTipHtml(id)}</div>` : ''}
     ${confusedHtml(id)}
     <h2 style="margin-top:14px">Recordings</h2>
-    <p class="small muted">The two marked "In use" are the ones you study. Rate or flag to change them. Signed-in users' flags and ratings also help pick recordings for everyone.</p>`;
+    <p class="small muted">The two marked "In use" are the ones you study. Rate or flag to change them. Your flags and ratings also help pick recordings for everyone.</p>`;
   for (const r of calls[id] || []) {
     const pref = recPref(r);
     html += `<div class="rec-card ${isOff(r) ? 'off' : ''}">
@@ -2118,8 +2143,8 @@ function openBird(id) {
           ${!pref.flag && !pref.stars && !pref.keep && sharedOff(r) ? `${flaggedByOthers(r) ? `<span class="chip" data-tip="${esc(TIPS.sharedOff)}">Flagged by others</span>` : `<span class="chip" data-tip="${esc(TIPS.rightRate)}">Often answered wrong</span>`} <button class="link" data-unflag="${esc(recKey(r))}">Use anyway</button>` : ''}</div>
       </div>
       <div class="stars small" data-rate="${esc(recKey(r))}"></div>
-      ${shared(r)?.raters ? `<div class="small muted" data-tip="${esc(TIPS.sharedStars)}">Everyone: ${shared(r).avg.toFixed(1)}★ from ${shared(r).raters} ${shared(r).raters === 1 ? 'person' : 'people'}</div>` : ''}
-      ${answersOn(r) ? `<div class="small muted" data-tip="${esc(TIPS.rightRate)}">Everyone: right ${Math.round((shared(r).ok / answersOn(r)) * 100)}% of ${answersOn(r)} answers</div>` : ''}
+      ${shared(r)?.raters ? `<div class="small muted" data-tip="${esc(TIPS.sharedStars)}">Users' rating: ${shared(r).avg.toFixed(1)}★ from ${shared(r).raters} ${shared(r).raters === 1 ? 'person' : 'people'}</div>` : ''}
+      ${answersOn(r) ? `<div class="small muted" data-tip="${esc(TIPS.rightRate)}">Other users got it right ${Math.round((shared(r).ok / answersOn(r)) * 100)}% of the time (${answersOn(r)} answers)</div>` : ''}
       <div class="credit">${credit(r)}${r.loc ? '<br>' + esc(r.loc) : ''}</div>
       ${pref.flag ? '' : `<button class="link" data-flagrec="${esc(recKey(r))}">⚑ Rate / flag</button>`}
     </div>`;
@@ -2239,7 +2264,7 @@ function renderProgress() {
     <div class="stat" data-tip="${esc(birdListTip('mastered'))}"><b>${s.mastered}</b><span>mastered</span></div>
     <div class="stat" data-tip="${esc(birdListTip('met'))}"><b>${s.met}</b><span>met</span></div>
     <div class="stat" data-tip="${esc(birdListTip('inPlay'))}"><b>${s.inPlay}</b><span>in play</span></div>
-    <div class="stat" data-tip="${esc(TIPS.accuracy)}"><b>${s.recentAccuracy == null ? '–' : Math.round(s.recentAccuracy * 100) + '%'}</b><span>last 20 right</span></div>
+    <div class="stat" data-tip="${esc(TIPS.accuracy)}"><b>${s.recentAccuracy == null ? '–' : Math.round(s.recentAccuracy * 100) + '%'}</b><span>right (last 20)</span></div>
   </div>
   <div class="streak-line" data-tip="${esc(TIPS.streak)}">🔥 ${st}/${streakState().best} right in a row (now / record)</div>
   ${medalsHtml()}`;
@@ -2260,9 +2285,12 @@ function renderProgress() {
     <p class="muted small">${distinct
     ? `You start with common birds around ${esc(area)} that have distinctive calls. Birds that sound alike (one family, or pairs people often mix up) are spread out and come later.`
     : `You start with the most common birds around ${esc(area)}.`}
-    Each right answer adds points toward mastered: +2 clean, +1 with a clue, all in one total; 6 points = mastered (a miss takes 2 off). Silver and gold then need 4 points each.
-    When fewer than 8 birds are still being learned, the next 5 are added, and a new bird joins at least every 15 cards. While 3 or more birds you've met are still a struggle (score at zero or below), that slows to one every 30 cards, so you can catch up on them first.
-    Missed birds come back after a few cards (a bird missed twice in a row rests a bit longer); mastered birds come back less and less often. Change the order in Settings.</p>
+    Get a bird right 3 times in a row (the last one without choices) and it's mastered 🥉; silver and gold come later with harder recordings.
+    New birds join as you master others.</p>
+    <details class="more-info"><summary>More detail</summary><p class="muted small">
+    Points: +2 for a right answer from memory, +1 with choices or a clue, a miss takes 1-2 off; 6 points also masters a bird.
+    At most 30 birds are being learnt at once. When fewer than 8 are still being learnt, the next 5 join, and a new bird joins at least every 15 cards (every 30 while 3 or more are a struggle).
+    Missed birds come back after a few cards (missed twice in a row: a bit later); mastered birds come back less and less often. Change the order in Settings.</p></details>
   </div>
   <p class="small muted" style="text-align:center">${s.answered} answers so far</p>`;
   $('progress').innerHTML = html;
@@ -2317,6 +2345,7 @@ function applyTheme() {
 }
 
 function renderSettings() {
+  $('codePanel').hidden = Sync.signedIn(); // signed in: the account moves progress (v2.2.7)
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   $('accentOpts').innerHTML = Object.entries(ACCENTS).map(([k, v]) =>
     `<button type="button" class="theme-opt ${k === accentOf() ? 'on' : ''}" data-accent-pick="${k}" aria-pressed="${k === accentOf()}">
@@ -2701,7 +2730,7 @@ async function updateOfflineInfo() {
     }
     $('offlineInfo').textContent = got
       ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.${got < items.length ? ' Tap Download to save the rest.' : ''}`
-      : `Save the sounds and photos of the ${offlineBirds().length} birds in your study set for ${area}, so the app works without signal (about ${offlineMB(items)} MB). Download again when new birds are added.`;
+      : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). Download again when new birds are added.`;
   } catch {
     $('offlineInfo').textContent = "Offline saving isn't available in this browser.";
   }
@@ -2939,8 +2968,8 @@ function habitatChips(id) {
 const LEVELS = {
   new: { label: 'New to bird calls', desc: 'Start with 10 birds. Each new bird is introduced before you are tested on it.', pool: 10, intros: true },
   some: { label: 'I know a few calls', desc: 'Start with 20 birds, with an introduction for each new one.', pool: 20, intros: true },
-  good: { label: 'I know most common calls', desc: 'Start with 40 birds, with introductions.', pool: 40, intros: true },
-  expert: { label: 'Experienced', desc: 'Start with 40 birds, no introductions, and varied recordings from the start: a bird you master earns silver straight away.', pool: 40, intros: false, startLevel: 2 },
+  good: { label: 'I know most common calls', desc: 'Start with 40 birds. Each new bird is still introduced first.', pool: 40, intros: true },
+  expert: { label: 'Experienced', desc: 'Start with 40 birds, no introductions, and harder recordings straight away (calls and songs you may not know yet). A bird you get right this way earns silver at once.', pool: 40, intros: false, startLevel: 2 },
 };
 
 const overlayOpen = () => !$('welcome').hidden || !$('survey').hidden;
@@ -2958,9 +2987,8 @@ function renderSurvey() {
   for (let a = areaById(surveyPick.area); a; a = areaById(a.parent)) if (a.parent) openAreas.add(a.parent);
   $('levelOpts').innerHTML = Object.entries(LEVELS).map(([k, v]) =>
     `<button class="opt ${k === surveyPick.level ? 'on' : ''}" data-level="${k}"><b>${esc(v.label)}</b><span>${esc(v.desc)}</span></button>`).join('');
-  $('orderOpts').innerHTML = Object.entries(ORDERS).map(([k, v]) =>
-    `<button class="opt ${k === surveyPick.order ? 'on' : ''}" data-order="${k}"><b>${esc(v.label)}${k === 'distinct' ? ' (recommended)' : ''}</b><span>${esc(v.desc)}</span></button>`).join('');
-  $('habOpts').innerHTML = habitatOpts(surveyPick.habitats, false);
+  // Order and habitats are no longer asked here (v2.2.7, review: 5 questions on one long page);
+  // they stay in Settings.
   $('nameOpts').innerHTML = Object.entries(nameSets).map(([k, v]) =>
     `<button class="opt ${k === surveyPick.nameSet ? 'on' : ''}" data-nameset="${k}"><b>${esc(v)}</b></button>`).join('');
   renderAreaPicker();

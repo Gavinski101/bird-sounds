@@ -2,6 +2,19 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.2.7 (2026-11-28)
+Clearer screens for new users (own review plus a fresh-eyes review):
+- Choice cards: tap a bird to answer, or "I don't know, show me" (counts as a miss, shows the right bird). No more "Show the bird" and self-grading on those cards.
+- One instruction per card; medal checks show just the medal next to "Who's calling?".
+- Recording line reads "Recording 1 of 50" with an "Other recording ›" button; details are in its tooltip. ⚑ to rate or flag sits beside it after answering.
+- Buttons: Got it (intro), Show 4 choices / Remove 2, Skip for now, Done listening (compare), Skip (after a miss). "Did you know it?" above Knew it / Didn't know.
+- Answer card: name, photo and sound tip up front; scientific name, family, how common, habitats and your progress in "More about this bird" (remembered open or closed).
+- Habitat on the question card reads "Usually in: …".
+- Sign-in: the email button says "Email me a code". First-open questions: region first, then level and names (order and habitats stay in Settings). Clearer Good vs Experienced.
+- Progress explains mastering as 3 right in a row, details behind "More detail"; "right (last 20)". One word for birds you're learning: "in play".
+- Bird page and rating sheet wording; all star levels explained. Settings: "Button colour"; the copy/paste progress code is hidden when signed in.
+- Fixed a tooltip showing "&rsquo;".
+
 ## 2.2.6 (2026-11-28)
 - Behind the scenes: each day's answers record right/wrong, medal checks, newly mastered birds and the app version, so the owner's report can compare versions.
 
