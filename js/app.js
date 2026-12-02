@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.2.9';
+const VERSION = '2.3.0';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -788,14 +788,14 @@ const TIPS = {
   mixUps: 'Pairs you have confused: from wrong picks among clue choices and your answers to "What did you think it was?" after a miss. Play both to compare.',
   hardest: 'Birds you have met and missed at least twice, with the highest share of misses first.',
   area: 'Your region. Common to Scarce: how often birders come across each bird around here.',
-  inPlay: "Birds in play: the ones you've met plus any waiting to be introduced. More are added as you master these.",
-  met: "Birds you've been introduced to and are now being tested on (includes mastered ones).",
+  inPlay: "Birds in play: the ones you've met plus any waiting to be introduced. More are added as you learn these.",
+  met: "Birds you've been introduced to and are now being tested on (includes learnt ones).",
   confused: 'Birds you have mixed this one up with: from wrong clue choices and what you said you thought it was. Pairs you mix up 2+ times get compare cards.',
-  mastered: "Mastered birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Mastered = birds you know: 3 right in a row (the last without choices), or 6 points. Each has at least a bronze medal. They still come back now and then, with harder recordings, to earn silver and gold.",
+  mastered: "Learnt birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Learnt = birds you know: 3 right in a row (the last without choices), or 6 points, earns bronze. They still come back now and then, with harder recordings, to earn silver and gold.",
   medal: {
-    1: 'Bronze: mastered on its 1-2 study recordings (its typical sound).',
-    2: "Silver: also mastered on its varied sounds: random recordings from the bird's other good ones, other calls and songs included.",
-    3: 'Gold: mastered from any recording of it at all, any quality, in random order.',
+    1: 'Bronze: learnt on its 1-2 study recordings (its typical sound).',
+    2: "Silver: also known on its varied sounds: random recordings from the bird's other good ones, other calls and songs included.",
+    3: 'Gold: known from any recording of it at all, any quality, in random order.',
   },
   level: {
     2: 'Silver test: a random recording from this bird\'s varied sounds. 4 points earns silver: clean right +2, with a clue +1, a miss -1, all in one total. Medals are never taken away; a miss just brings it back sooner.',
@@ -803,13 +803,13 @@ const TIPS = {
   },
   habitat: "Where this bird is usually found. From AVONET (Tobias et al. 2022, CC BY 4.0), plus extra habitats for birds often heard elsewhere too.",
   habitats: 'Birds of the habitats you pick come into play first, in the usual order among themselves; the other birds follow after them. Pick none to mix all habitats. Progress on every bird is kept.',
-  points: 'One total for each bird: a clean right answer adds 2 points, one with a clue adds 1; a miss takes 2 off (1 when picking from the 4 choices). 2 right in a row and it has at least 4 points; 3 right in a row with the last from memory = mastered. 6 points = mastered too. Hinted and clean answers count together, so e.g. 2 clean + 2 with hints is enough.',
+  points: 'One total for each bird: a clean right answer adds 2 points, one with a clue adds 1; a miss takes 2 off (1 when picking from the 4 choices). 2 right in a row and it has at least 4 points; 3 right in a row with the last from memory = learnt (🥉 bronze). 6 points does it too. Hinted and clean answers count together, so e.g. 2 clean + 2 with hints is enough.',
   medalAnswers: 'Answers on silver and gold cards. Counted apart, so the harder recordings do not make this bird look hard for others.',
   streak: 'Birds right in a row: now / your record. A miss starts the current run again from 0. Answers with a clue still count.',
   accuracy: 'How many of your last 20 answers were right.',
   recInfo: "Which recording of this bird is playing. The first 1-2 are your study recordings. Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. \"Other recording\" (and ‹ to go back) plays another recording of the SAME bird: every xeno-canto recording of it made in Africa, nearest to your region and best quality first. After answering, ⚑ rates or flags this recording; rate one 4-5 stars to make it a study recording. Rated 3.8 (5) = everyone's average rating and how many people rated it.",
   family: 'The bird family this species belongs to.',
-  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s mastered; after a miss the choices come back. Turn this off in Settings → Playback.',
+  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s learnt (🥉 bronze); after a miss the choices come back. Turn this off in Settings → Playback.',
   share: 'Optional. When on, your answers, how long recordings took to start and how long you listened, and the birds you mix up are added (with no name and no email) to totals that help everyone: the best recordings are picked, hard birds come later for new learners, and sound-alikes are kept apart. Flags and star ratings you give always count (also anonymous), as you give them on purpose. You still get the benefit of the totals either way. Your progress itself is always saved with your account.',
   soundClue: "A description of this bird's sound. Words from the birds' names are hidden (…) so it doesn't give the answer away.",
   sharedOff: 'Enough of the people who heard this recording flagged it or rated it low that it is no longer used (one person alone only moves it to the back). "Use anyway" brings it back for you.',
@@ -817,11 +817,11 @@ const TIPS = {
   sharedStars: 'Average star rating from everyone signed in who rated this recording. Your own rating counts first for you.',
   inUse: 'One of the 2 recordings you study for this bird. Rate or flag recordings to change which ones are used.',
   status: {
-    mastered: 'Mastered: you know this one. It comes back now and then, with harder recordings to earn silver and gold medals. Once mastered it stays mastered.',
+    mastered: 'Learnt: you know this one (🥉 bronze or better). It comes back now and then, with harder recordings to earn silver and gold medals. Medals are never taken away.',
     learning: "Learning: you've met this bird and are being tested on it.",
     new: "New: in play, but you haven't met it yet. It will be introduced soon.",
     later: "Later: you've met this bird, but it's set aside for now because easier birds come first in the current order. Your progress is kept and it comes back when the order reaches it.",
-    locked: 'Not yet in play. Added as you master other birds.',
+    locked: 'Not yet in play. Added as you learn other birds.',
   },
 };
 
@@ -830,7 +830,7 @@ function tierTip(sp) {
 }
 
 function chip(status) {
-  const label = { mastered: 'Mastered', learning: 'Learning', new: 'New', later: 'Later', locked: 'Not yet' }[status];
+  const label = { mastered: 'Learnt', learning: 'Learning', new: 'New', later: 'Later', locked: 'Not yet' }[status];
   return `<span class="chip ${status}" data-tip="${esc(TIPS.status[status])}">${label}</span>`;
 }
 
@@ -1946,10 +1946,10 @@ function celebrate(kind, sp) {
     const medal = medalOf(sp.id);
     box.className = 'celebrate ' + kind;
     $('celebrateBurst').textContent = kind === 'mastered' || kind === 'medal' ? MEDAL[medal] : '🧠';
-    $('celebrateTitle').textContent = kind === 'mastered' ? 'Mastered!' : kind === 'medal' ? `${MEDAL_NAME[medal]} medal!` : 'Remembered!';
+    $('celebrateTitle').textContent = kind === 'mastered' ? `${MEDAL_NAME[medal]}!` : kind === 'medal' ? `${MEDAL_NAME[medal]} medal!` : 'Remembered!';
     $('celebrateName').textContent = nm(sp);
     $('celebrateSub').textContent = kind === 'mastered'
-      ? `${MEDAL_NAME[medal]} medal · ${mastered} of ${total} birds mastered`
+      ? `Learnt · ${mastered} of ${total} birds learnt`
       : kind === 'medal'
         ? (medal >= 3 ? 'You know it from any recording.' : 'You know its varied sounds. Next: gold, any recording.')
         : medalNextText(sp.id) || 'Still know it by ear. It will come back later.';
@@ -2250,7 +2250,7 @@ function medalNextText(id) {
   if (!b?.intro || m >= 3) return '';
   if (!b.m) {
     const lvl = Math.min(S.learn.startLevel || 1, 3);
-    return `${MEDAL[lvl]} Mastered at ${L.MASTER_SCORE} points: ${Math.max(0, b.s)} of ${L.MASTER_SCORE} so far`;
+    return `${MEDAL[lvl]} Learnt at ${L.MASTER_SCORE} points (or 3 right in a row): ${Math.max(0, b.s)} of ${L.MASTER_SCORE} so far`;
   }
   return `Next: ${MEDAL[m + 1]} ${MEDAL_NAME[m + 1]} (${LEVEL_NAME[m + 1]}): ${b.up || 0} of ${L.MEDAL_SCORE} points`;
 }
@@ -2264,7 +2264,7 @@ function renderProgress() {
   const s = L.summary(S.learn, species);
   const st = currentStreak();
   let html = `<div class="big-stats">
-    <div class="stat" data-tip="${esc(birdListTip('mastered'))}"><b>${s.mastered}</b><span>mastered</span></div>
+    <div class="stat" data-tip="${esc(birdListTip('mastered'))}"><b>${s.mastered}</b><span>learnt</span></div>
     <div class="stat" data-tip="${esc(birdListTip('met'))}"><b>${s.met}</b><span>met</span></div>
     <div class="stat" data-tip="${esc(birdListTip('inPlay'))}"><b>${s.inPlay}</b><span>in play</span></div>
     <div class="stat" data-tip="${esc(TIPS.accuracy)}"><b>${s.recentAccuracy == null ? '–' : Math.round(s.recentAccuracy * 100) + '%'}</b><span>right (last 20)</span></div>
@@ -2276,9 +2276,9 @@ function renderProgress() {
     if (!t) continue;
     const pct = (n) => (n / t.total) * 100;
     html += `<div class="panel">
-      <div class="tier-head" style="margin:0"><span class="tier-name" data-tip="${esc(`${tier}: how common these birds are around ${area}. Common = the 40 most often found, Regular = 41-100, Uncommon = 101-180, Scarce = the rest.`)}">${tier}</span><span>${t.mastered} of ${t.total} mastered</span></div>
+      <div class="tier-head" style="margin:0"><span class="tier-name" data-tip="${esc(`${tier}: how common these birds are around ${area}. Common = the 40 most often found, Regular = 41-100, Uncommon = 101-180, Scarce = the rest.`)}">${tier}</span><span>${t.mastered} of ${t.total} learnt</span></div>
       <div class="tier-bar"><div class="m" style="width:${pct(t.mastered)}%"></div><div class="l" style="width:${pct(t.learning + t.new)}%"></div></div>
-      <div class="legend"><span data-tip="${esc(TIPS.status.mastered)}">Mastered ${t.mastered}</span><span data-tip="${esc(TIPS.status.learning)}">Learning ${t.learning + t.new}</span>${t.later ? `<span data-tip="${esc(TIPS.status.later)}">Later ${t.later}</span>` : ''}<span data-tip="${esc(TIPS.status.locked)}">Not yet ${t.locked}</span></div>
+      <div class="legend"><span data-tip="${esc(TIPS.status.mastered)}">Learnt ${t.mastered}</span><span data-tip="${esc(TIPS.status.learning)}">Learning ${t.learning + t.new}</span>${t.later ? `<span data-tip="${esc(TIPS.status.later)}">Later ${t.later}</span>` : ''}<span data-tip="${esc(TIPS.status.locked)}">Not yet ${t.locked}</span></div>
     </div>`;
   }
   html += mixUpsHtml() + hardestHtml();
@@ -2288,12 +2288,12 @@ function renderProgress() {
     <p class="muted small">${distinct
     ? `You start with common birds around ${esc(area)} that have distinctive calls. Birds that sound alike (one family, or pairs people often mix up) are spread out and come later.`
     : `You start with the most common birds around ${esc(area)}.`}
-    Get a bird right 3 times in a row (the last one without choices) and it's mastered 🥉; silver and gold come later with harder recordings.
-    New birds join as you master others.</p>
+    Get a bird right 3 times in a row (the last one without choices) and it's learnt: 🥉 bronze. Silver and gold come later with harder recordings.
+    New birds join as you learn others.</p>
     <details class="more-info"><summary>More detail</summary><p class="muted small">
-    Points: +2 for a right answer from memory, +1 with choices or a clue, a miss takes 1-2 off; 6 points also masters a bird.
+    Points: +2 for a right answer from memory, +1 with choices or a clue, a miss takes 1-2 off; 6 points also earns bronze.
     At most 30 birds are being learnt at once. When fewer than 8 are still being learnt, the next 5 join, and a new bird joins at least every 15 cards (every 30 while 3 or more are a struggle).
-    Missed birds come back after a few cards (missed twice in a row: a bit later); mastered birds come back less and less often. Change the order in Settings.</p></details>
+    Missed birds come back after a few cards (missed twice in a row: a bit later); learnt birds come back less and less often. Change the order in Settings.</p></details>
   </div>
   <p class="small muted" style="text-align:center">${s.answered} answers so far</p>`;
   $('progress').innerHTML = html;
