@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.2';
+const VERSION = '2.3.3';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1514,7 +1514,9 @@ function renderCard() {
   else delete label.dataset.tip;
   document.querySelector('.player').hidden = cur.stage === 'compare';
   // Choosing from birds: a smaller player, so the choices fit on the screen (v1.9.6).
-  $('card').classList.toggle('picking', cur.stage === 'guess' && cur.hint > 0 && !!cur.choices);
+  // Choosing from birds, and the answer after choosing: a smaller player and 2-column choices, so
+  // the choices, name and photo fit (v1.9.6; graded too since v2.3.3).
+  $('card').classList.toggle('picking', (cur.stage === 'guess' || cur.stage === 'graded') && cur.hint > 0 && !!cur.choices);
   // Where it's usually found (user v1.6.8: on the guess card too, as a gentle clue). Not on
   // "which of the two?" tests, where it could give the answer away.
   const hab = cur.stage === 'guess' && !cur.pair && habitatChips(cur.id) ? `<span class="muted small">Usually in:</span> ${habitatChips(cur.id)}` : '';
@@ -1699,6 +1701,7 @@ async function onAction(act) {
     if (!cur.choices) cur.choices = cur.pair ? [cur.id, cur.pair] : makeChoices();
     cur.stage = 'graded';
     renderCard();
+    showAnswer();
     await grade(false);
     renderCard();
   } else if (act === 'got') {
@@ -1756,9 +1759,22 @@ $('hintArea').addEventListener('click', async (e) => {
   if (!correct) L.recordMix(S.learn, cur.id, cur.chose);
   cur.stage = 'graded';
   renderCard();
+  showAnswer();
   await grade(correct);
   renderCard();
 });
+
+// After answering from the choices: bring the bird's name and photo into view if the choices
+// pushed them down (v2.3.3, user: had to scroll to see the answer on short / zoomed windows).
+function showAnswer() {
+  requestAnimationFrame(() => {
+    const name = $('revealName');
+    const photo = $('revealPhoto');
+    const bottom = (photo.hidden ? name : photo).getBoundingClientRect().bottom;
+    const room = $('actions').getBoundingClientRect().top; // the sticky Next button
+    if (bottom > Math.min(room, innerHeight) - 8) name.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+}
 
 $('playBtn').addEventListener('click', () => {
   const r = currentRec();
