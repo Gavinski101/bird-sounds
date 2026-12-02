@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.4';
+const VERSION = '2.3.5';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1695,6 +1695,7 @@ async function onAction(act) {
   } else if (act === 'reveal') {
     cur.stage = 'revealed';
     renderCard();
+    showAnswer();
   } else if (act === 'giveUp') {
     // Choices were showing and they don't know: a miss, answer shown, no self-grading.
     cur.chose = null;
@@ -1764,16 +1765,20 @@ $('hintArea').addEventListener('click', async (e) => {
   renderCard();
 });
 
-// After answering from the choices: bring the bird's name and photo into view if the choices
-// pushed them down (v2.3.3, user: had to scroll to see the answer on short / zoomed windows).
+// On showing the answer: scroll so the buttons at the bottom (Next bird / Knew it) are in view,
+// without pushing the bird's name off the top (v2.3.5, user: "have all this in view on reveal").
+// Waits for the photo so its height is known.
 function showAnswer() {
-  requestAnimationFrame(() => {
-    const name = $('revealName');
-    const photo = $('revealPhoto');
-    const bottom = (photo.hidden ? name : photo).getBoundingClientRect().bottom;
-    const room = $('actions').getBoundingClientRect().top; // the sticky Next button
-    if (bottom > Math.min(room, innerHeight) - 8) name.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const go = () => requestAnimationFrame(() => {
+    const visBottom = Math.min(innerHeight, document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight) - 8;
+    const need = $('actions').getBoundingClientRect().bottom - visBottom; // how far the buttons are below
+    const spare = $('revealName').getBoundingClientRect().top - 8;        // how far we can go before the name leaves
+    const by = Math.min(need, spare);
+    if (by > 4) scrollBy({ top: by, behavior: 'smooth' });
   });
+  const img = $('revealPhoto');
+  if (!img.hidden && !img.complete) img.addEventListener('load', go, { once: true });
+  go();
 }
 
 $('playBtn').addEventListener('click', () => {

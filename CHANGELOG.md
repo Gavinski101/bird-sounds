@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.5 (2026-12-02)
+- On showing the answer the page scrolls so the Next bird / Knew it buttons are in view, keeping the bird's name on screen.
+
 ## 2.3.4 (2026-12-02)
 - Compact answered choices keep their green (right) and red (wrong) borders.
 
