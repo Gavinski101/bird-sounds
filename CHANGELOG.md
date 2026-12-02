@@ -2,6 +2,12 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.7 (2026-12-02)
+- Small, zoomed or big-text phones (compact layout): the choice card fits on one screen with no scrolling. Player in one row (play button beside the bar), smaller header and clue, choices in one column, one line each.
+- Answer and intro cards: the photo shrinks just enough for name, photo, clue and buttons to fit; after answering from the choices only your pick and the right bird stay listed.
+- Phones in general: choices in one column, one line each (no more names broken over 3-4 lines).
+- Dev: scripts/sim_phone.py screenshots the cards at any phone size (Playwright with the installed Chrome).
+
 ## 2.3.6 (2026-12-02)
 - Each new card starts at the top of the page (after the answer had scrolled down).
 - Phones with big text settings: tighter choice cards (smaller player, no recording count, more compact choices and clue), so the choices fit without scrolling.

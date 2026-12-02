@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.6';
+const VERSION = '2.3.7';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1579,12 +1579,14 @@ function renderCard() {
       // Hide until the new photo has loaded, so the previous bird's picture never shows.
       if (img.dataset.src !== sp.photo.url) {
         img.classList.add('loading');
-        img.onload = img.onerror = () => img.classList.remove('loading');
+        img.onload = () => { img.classList.remove('loading'); fitPhoto(); };
+        img.onerror = () => img.classList.remove('loading');
         img.dataset.src = sp.photo.url;
         img.src = sp.photo.url;
       }
       img.alt = nm(sp);
       img.hidden = false;
+      requestAnimationFrame(fitPhoto);
     } else img.hidden = true;
     $('revealName').textContent = nm(sp);
     // v2.2.7 (user: not everything as the same chips; review: answer card too busy): name, photo
@@ -1768,11 +1770,24 @@ $('hintArea').addEventListener('click', async (e) => {
   renderCard();
 });
 
+// Shrink the answer photo just enough that the whole card, down to its buttons, fits above the
+// tab bar without scrolling (v2.3.7, user: small / zoomed phones). Measured, so it works for any
+// screen, text size and amount of text; never below 80 px.
+function fitPhoto() {
+  const img = $('revealPhoto');
+  if (img.hidden || !img.naturalHeight) return;
+  img.style.maxHeight = '';
+  const limit = document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight;
+  const over = $('card').getBoundingClientRect().bottom + scrollY - limit + 4; // page height past the tab bar
+  if (over > 0) img.style.maxHeight = `${Math.max(80, img.getBoundingClientRect().height - over)}px`;
+}
+
 // On showing the answer: scroll so the buttons at the bottom (Next bird / Knew it) are in view,
 // without pushing the bird's name off the top (v2.3.5, user: "have all this in view on reveal").
 // Waits for the photo so its height is known.
 function showAnswer() {
   const go = () => requestAnimationFrame(() => {
+    fitPhoto();
     const visBottom = Math.min(innerHeight, document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight) - 8;
     const need = $('actions').getBoundingClientRect().bottom - visBottom; // how far the buttons are below
     const spare = $('revealName').getBoundingClientRect().top - 8;        // how far we can go before the name leaves
@@ -3153,22 +3168,22 @@ $('replayWelcome').addEventListener('click', () => {
   else openSurvey();
 });
 
-// Big text on the phone (Android font size / Chrome text scaling, user's mother's phone): a 16 px
-// box of text renders taller than 16 px. Then <html class="big-text"> tightens the busiest cards
-// (v2.3.6). Never shrinks text below what they chose by much; it trims space and extras instead.
-function detectBigText() {
+// Small, zoomed or big-text screens (user's mother's phone: ~320 x 615 CSS px with display zoom):
+// <html class="compact"> tightens the cards so a choice card fits without scrolling (v2.3.7).
+// Big text = a 16 px line of text renders taller than 16 px (Android / Chrome text scaling).
+function fitScreen() {
   const t = document.createElement('span');
   t.textContent = 'Mg';
   t.style.cssText = 'position:absolute;visibility:hidden;font-size:16px;line-height:1;display:inline-block';
   document.body.append(t);
-  const scale = t.getBoundingClientRect().height / 16;
+  const bigText = t.getBoundingClientRect().height / 16 > 1.12;
   t.remove();
-  document.documentElement.classList.toggle('big-text', scale > 1.12);
+  document.documentElement.classList.toggle('compact', bigText || innerWidth <= 380 || innerHeight <= 720);
 }
 
 async function start() {
-  detectBigText();
-  addEventListener('resize', detectBigText);
+  fitScreen();
+  addEventListener('resize', fitScreen);
   $('buildNo').textContent = `v${VERSION}`;
   document.querySelectorAll('[data-ver]').forEach((el) => { el.textContent = `v${VERSION}`; });
   try {
