@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.2 (2026-12-02)
+- Answer and intro cards: the bird's name is above the photo, and the photo shrinks on short or zoomed windows so name, photo and buttons fit without scrolling.
+
 ## 2.3.1 (2026-12-02)
 - Rate / flag is a green flag icon (no emoji) beside the recording on every card, before and after answering.
 
