@@ -607,3 +607,24 @@ span[data-tip]:not(.chip), .stat[data-tip] b, .streak-line[data-tip] {
 .info-rows dt { color: var(--muted); font-size: 13px; }
 .info-rows dd { margin: 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 360px) { .info-rows > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Phones with big text (html.big-text, detectBigText in app.js) or short screens: the choice card
+   used to need scrolling. Less padding, a smaller player, no recording count, tighter choices. */
+html.big-text #card.picking .play { width: 56px; height: 56px; }
+html.big-text #card.picking .play svg { width: 26px; height: 26px; }
+html.big-text #card.picking #recInfo,
+html.big-text #card.picking #prevRecBtn { display: none; }
+html.big-text #card.picking .rec-other { padding: 6px 10px; }
+html.big-text #card.picking .rec-flag { padding: 6px; }
+html.big-text #card.picking .choice { font-size: 13px; padding: 6px 8px; min-height: 40px; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
+html.big-text #card.picking .sound-tip { font-size: 12px; padding: 5px 8px; }
+html.big-text #card.picking .hint-text { font-size: 13px; }
+html.big-text #card.picking .hint-area { padding: 8px; }
+html.big-text #cardHab .muted { display: none; }
+html.big-text .card { padding: 10px 10px 8px; }
+html.big-text .top-sub { font-size: 12px; }
+html.big-text #card.revealed .reveal-name { font-size: 18px; }
+html.big-text .credit { font-size: 10px; }
+@media (max-height: 700px) {
+  #card.picking #recInfo { display: none; }
+}

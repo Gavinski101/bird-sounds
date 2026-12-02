@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.6 (2026-12-02)
+- Each new card starts at the top of the page (after the answer had scrolled down).
+- Phones with big text settings: tighter choice cards (smaller player, no recording count, more compact choices and clue), so the choices fit without scrolling.
+
 ## 2.3.5 (2026-12-02)
 - On showing the answer the page scrolls so the Next bird / Knew it buttons are in view, keeping the bird's name on screen.
 

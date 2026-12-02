@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.5';
+const VERSION = '2.3.6';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1275,6 +1275,9 @@ function autoChoices(id) {
 
 async function newCard() {
   if (overlayOpen()) return; // welcome or survey showing: start when it closes
+  // Each new card starts at the top (v2.3.6, user: after the answer scrolled down, the next
+  // card's top stayed out of view).
+  if ($('view-study')?.classList.contains('active')) scrollTo({ top: 0 });
   flushListen(); // a card left without answering still counts its listening
   stopAudio();
   const c = L.nextCard(S.learn, species, Math.random, { intros: S.prefs.intros });
@@ -3150,7 +3153,22 @@ $('replayWelcome').addEventListener('click', () => {
   else openSurvey();
 });
 
+// Big text on the phone (Android font size / Chrome text scaling, user's mother's phone): a 16 px
+// box of text renders taller than 16 px. Then <html class="big-text"> tightens the busiest cards
+// (v2.3.6). Never shrinks text below what they chose by much; it trims space and extras instead.
+function detectBigText() {
+  const t = document.createElement('span');
+  t.textContent = 'Mg';
+  t.style.cssText = 'position:absolute;visibility:hidden;font-size:16px;line-height:1;display:inline-block';
+  document.body.append(t);
+  const scale = t.getBoundingClientRect().height / 16;
+  t.remove();
+  document.documentElement.classList.toggle('big-text', scale > 1.12);
+}
+
 async function start() {
+  detectBigText();
+  addEventListener('resize', detectBigText);
   $('buildNo').textContent = `v${VERSION}`;
   document.querySelectorAll('[data-ver]').forEach((el) => { el.textContent = `v${VERSION}`; });
   try {
