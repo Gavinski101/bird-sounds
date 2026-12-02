@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.2.9 (2026-12-02)
+- Link previews (WhatsApp etc.) show the app icon, title and description (Open Graph tags).
+
 ## 2.2.8 (2026-12-02)
 - "More about this bird" starts closed on every new bird.
 - Header medal counts: each medal's tooltip lists only the birds holding that medal.
