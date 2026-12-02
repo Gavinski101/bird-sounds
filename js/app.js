@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -807,7 +807,7 @@ const TIPS = {
   medalAnswers: 'Answers on silver and gold cards. Counted apart, so the harder recordings do not make this bird look hard for others.',
   streak: 'Birds right in a row: now / your record. A miss starts the current run again from 0. Answers with a clue still count.',
   accuracy: 'How many of your last 20 answers were right.',
-  recInfo: "Which recording of this bird is playing. The first 1-2 are your study recordings. Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. \"Other recording\" (and ‹ to go back) plays another recording of the SAME bird: every xeno-canto recording of it made in Africa, nearest to your region and best quality first. After answering, ⚑ rates or flags this recording; rate one 4-5 stars to make it a study recording. Rated 3.8 (5) = everyone's average rating and how many people rated it.",
+  recInfo: "Which recording of this bird is playing. The first 1-2 are your study recordings. Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. \"Other recording\" (and ‹ to go back) plays another recording of the SAME bird: every xeno-canto recording of it made in Africa, nearest to your region and best quality first. The green flag beside it rates or flags this recording; rate one 4-5 stars to make it a study recording. Rated 3.8 (5) = everyone's average rating and how many people rated it.",
   family: 'The bird family this species belongs to.',
   autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s learnt (🥉 bronze); after a miss the choices come back. Turn this off in Settings → Playback.',
   share: 'Optional. When on, your answers, how long recordings took to start and how long you listened, and the birds you mix up are added (with no name and no email) to totals that help everyone: the best recordings are picked, hard birds come later for new learners, and sound-alikes are kept apart. Flags and star ratings you give always count (also anonymous), as you give them on purpose. You still get the benefit of the totals either way. Your progress itself is always saved with your account.',
@@ -1522,8 +1522,9 @@ function renderCard() {
   $('cardHab').hidden = !hab;
 
   renderRecInfo();
-  // Rate / flag sits by the recording, after answering only (v2.2.7), not on compare cards.
-  $('rateBtn').hidden = !shown || cur.stage === 'compare';
+  // Rate / flag sits by the recording on every card (v2.3.1, user: before answering too), not on
+  // compare cards (two birds, no single recording). Green flag icon, not an emoji.
+  $('rateBtn').hidden = cur.stage === 'compare';
   $('otherRecBtn').disabled = false;
   $('prevRecBtn').disabled = cur.recIdx === 0 && !allRecs[cur.id]; // nothing behind the first until the list is loaded
   $('recError').hidden = true;

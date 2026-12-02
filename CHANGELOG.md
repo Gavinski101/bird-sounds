@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.1 (2026-12-02)
+- Rate / flag is a green flag icon (no emoji) beside the recording on every card, before and after answering.
+
 ## 2.3.0 (2026-12-02)
 - "Mastered" is now "Learnt", with the medals up front: the popup says "Bronze!" (or Silver / Gold medal), status chips and Progress say Learnt.
 
