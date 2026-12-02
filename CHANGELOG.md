@@ -2,6 +2,11 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.2.8 (2026-12-02)
+- "More about this bird" starts closed on every new bird.
+- Header medal counts: each medal's tooltip lists only the birds holding that medal.
+- First-open questions: one per page (region, level, names) with Back / Next always visible at the bottom; Next works once you've picked.
+
 ## 2.2.7 (2026-11-28)
 Clearer screens for new users (own review plus a fresh-eyes review):
 - Choice cards: tap a bird to answer, or "I don't know, show me" (counts as a miss, shows the right bird). No more "Show the bird" and self-grading on those cards.

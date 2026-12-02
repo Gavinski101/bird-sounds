@@ -523,7 +523,11 @@ span[data-tip]:not(.chip), .stat[data-tip] b, .streak-line[data-tip] {
 .opt span { color: var(--muted); font-size: 14px; }
 .opt.on { border-color: var(--accent); background: var(--accent-soft); }
 .opt:disabled { opacity: 0.55; cursor: default; }
-#surveyDone { margin-top: 20px; }
+/* Survey: one question per page, Back / Next always visible at the bottom (v2.2.8). */
+.survey-nav { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); display: flex; gap: 10px; margin: 16px -16px 0;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.survey-nav .btn { flex: 1; }
+.survey-nav .btn:disabled { opacity: 0.45; }
 .hab-grid { grid-template-columns: 1fr 1fr; }
 .hab-opt { padding: 10px 12px; }
 .hab-opt b { font-size: 14px; }

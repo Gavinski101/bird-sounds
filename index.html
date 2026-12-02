@@ -185,19 +185,29 @@
   <div class="welcome" id="survey" hidden>
     <div class="welcome-box">
       <h1>A bit about you</h1>
-      <p class="muted">Three quick questions so the app starts in the right place. You can change them later in Settings,
-        where you can also pick habitats to focus on.</p>
-      <h2 class="survey-q">Your region</h2>
-      <p class="muted small" style="text-align:left;margin:-4px 0 8px">You learn the birds of this region, commonest first.
-        Pick a whole region or open it (▸) to choose a smaller area inside it.</p>
-      <div class="opts" id="areaOpts"></div>
-      <h2 class="survey-q">How well do you know bird calls?</h2>
-      <div class="opts" id="levelOpts"></div>
-      <h2 class="survey-q">Bird names</h2>
-      <p class="muted small" style="text-align:left;margin:-4px 0 8px">Match the names your field guide or Merlin uses.</p>
-      <div class="opts" id="nameOpts"></div>
-      <button class="btn block" id="surveyDone">Start learning</button>
+      <p class="muted small" id="surveyStepNo">Question 1 of 3 · you can change these later in Settings</p>
+      <!-- One question per page (v2.2.8, user: people didn't see there was more further down). -->
+      <section class="survey-step" data-step="1">
+        <h2 class="survey-q">Your region</h2>
+        <p class="muted small" style="text-align:left;margin:-4px 0 8px">You learn the birds of this region, commonest first.
+          Pick a whole region or open it (▸) to choose a smaller area inside it.</p>
+        <div id="areaSlot"><div class="opts" id="areaOpts"></div></div>
+      </section>
+      <section class="survey-step" data-step="2" hidden>
+        <h2 class="survey-q">How well do you know bird calls?</h2>
+        <div class="opts" id="levelOpts"></div>
+      </section>
+      <section class="survey-step" data-step="3" hidden>
+        <h2 class="survey-q">Bird names</h2>
+        <p class="muted small" style="text-align:left;margin:-4px 0 8px">Match the names your field guide or Merlin uses.
+          You can also pick habitats to focus on later in Settings.</p>
+        <div class="opts" id="nameOpts"></div>
+      </section>
       <p class="welcome-ver" data-ver></p>
+      <div class="survey-nav">
+        <button class="btn ghost" id="surveyBack" hidden>Back</button>
+        <button class="btn" id="surveyDone" disabled>Next</button>
+      </div>
     </div>
   </div>
 

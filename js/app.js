@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.2.7';
+const VERSION = '2.2.8';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1589,7 +1589,7 @@ function renderCard() {
       + row('How common here', esc(sp.tier), tierTip(sp))
       + row('Usually found in', habitatChips(sp.id))
       + row('Your progress', chip(L.status(S.learn, sp.id)) + medalChip(sp.id));
-    $('moreInfo').open = !!S.prefs.moreInfo;
+    if ($('moreInfo').dataset.bird !== cur.id) { $('moreInfo').open = false; $('moreInfo').dataset.bird = cur.id; } // closed on each new bird (v2.2.8, user)
     $('revealTip').innerHTML = soundTipHtml(sp.id);
     $('revealTip').hidden = !$('revealTip').innerHTML;
     $('revealCredit').innerHTML = (r ? `Sound: ${credit(r)}<br>` : '') + (sp.photo ? photoCredit(sp) : '');
@@ -1757,12 +1757,6 @@ $('hintArea').addEventListener('click', async (e) => {
   renderCard();
   await grade(correct);
   renderCard();
-});
-
-$('moreInfo').addEventListener('toggle', () => {
-  if (!!S.prefs.moreInfo === $('moreInfo').open) return;
-  S.prefs.moreInfo = $('moreInfo').open; // remembered: open it once and it stays open
-  save();
 });
 
 $('playBtn').addEventListener('click', () => {
@@ -2020,6 +2014,15 @@ $('avatarBtn').addEventListener('click', () => {
 });
 
 // Tooltip text for a count: the explanation, then the birds it counts (commonest first).
+// Header medal counts: each medal's tooltip lists only the birds whose highest medal it is (v2.2.8).
+function medalListTip(m) {
+  const pool = new Set(S.learn.pool);
+  const names = species.filter((b) => pool.has(b.id) && S.learn.birds[b.id]?.m && medalOf(b.id) === m).map(nm);
+  return `${TIPS.medal[m]}
+
+${names.length ? names.join(', ') : 'None yet.'}`;
+}
+
 function birdListTip(kind) {
   const pool = new Set(S.learn.pool);
   const pick = {
@@ -2042,7 +2045,7 @@ function renderTop() {
   $('topSub').innerHTML = `<span data-tip="${esc(TIPS.area)}">${esc(area)}</span> · `
     + `<span data-tip="${esc(birdListTip('inPlay'))}">${s.inPlay} birds in play</span> · `
     + `<span data-tip="${esc(birdListTip('met'))}">${s.met} met</span> · `
-    + `<span data-tip="${esc(birdListTip('mastered'))}">${[1, 2, 3].map((m) => `${MEDAL[m]}${mc[m]}`).join(' ')}</span>`
+    + [1, 2, 3].map((m) => `<span data-tip="${esc(medalListTip(m))}">${MEDAL[m]}${mc[m]}</span>`).join(' ')
     + (streakState().best ? ` · <span data-tip="${esc(TIPS.streak)}">🔥 ${st}/${streakState().best}</span>` : '');
 }
 
@@ -2422,7 +2425,7 @@ $('areaBtn').addEventListener('click', () => {
 
 function closeAreaSheet() {
   $('areaSheet').hidden = true;
-  $('surveyDone').before($('areaOpts'));
+  $('areaSlot').append($('areaOpts'));
 }
 
 $('areaSheet').addEventListener('click', async (e) => {
@@ -2976,11 +2979,25 @@ const overlayOpen = () => !$('welcome').hidden || !$('survey').hidden;
 const needsSurvey = () => !S.prefs.surveyDone;
 let surveyPick = { level: 'some', area: DEFAULT_AREA, order: 'distinct', habitats: [], nameSet: 'en_ZA' };
 
+let surveyStep = 1;
+const SURVEY_STEPS = 3;
+
 function openSurvey() {
-  surveyPick = { level: S.prefs.level || 'some', area: currentAreaId(), order: S.prefs.order || 'distinct',
+  // First time: region and level start unpicked, so Next only works once they choose (v2.2.8).
+  surveyPick = { level: S.prefs.level || null, area: S.prefs.area ? currentAreaId() : null, order: S.prefs.order || 'distinct',
     habitats: [...(S.prefs.habitats || [])], nameSet: S.prefs.nameSet || 'en_ZA' };
+  surveyStep = 1;
   renderSurvey();
   $('survey').hidden = false;
+}
+
+function renderSurveyStep() {
+  for (const sec of document.querySelectorAll('.survey-step')) sec.hidden = +sec.dataset.step !== surveyStep;
+  $('surveyStepNo').textContent = `Question ${surveyStep} of ${SURVEY_STEPS} · you can change these later in Settings`;
+  $('surveyBack').hidden = surveyStep === 1;
+  const picked = [null, surveyPick.area, surveyPick.level, surveyPick.nameSet][surveyStep];
+  $('surveyDone').disabled = !picked;
+  $('surveyDone').textContent = surveyStep < SURVEY_STEPS ? 'Next' : 'Start learning';
 }
 
 function renderSurvey() {
@@ -2992,6 +3009,7 @@ function renderSurvey() {
   $('nameOpts').innerHTML = Object.entries(nameSets).map(([k, v]) =>
     `<button class="opt ${k === surveyPick.nameSet ? 'on' : ''}" data-nameset="${k}"><b>${esc(v)}</b></button>`).join('');
   renderAreaPicker();
+  renderSurveyStep();
 }
 
 // Region picker: a tree that opens level by level (Southern Africa › country › province ›
@@ -3073,8 +3091,12 @@ $('survey').addEventListener('click', (e) => {
   if (lv) surveyPick.level = lv.dataset.level;
   if (ar) surveyPick.area = ar.dataset.area;
   if (lv) renderSurvey();
-  if (ar) renderAreaPicker();
-  if (e.target.id === 'surveyDone') finishSurvey();
+  if (ar) { renderAreaPicker(); renderSurveyStep(); }
+  if (e.target.id === 'surveyBack') { surveyStep--; renderSurveyStep(); $('survey').scrollTop = 0; }
+  if (e.target.id === 'surveyDone') {
+    if (surveyStep < SURVEY_STEPS) { surveyStep++; renderSurveyStep(); $('survey').scrollTop = 0; }
+    else finishSurvey();
+  }
 });
 
 async function finishSurvey() {
@@ -3084,7 +3106,7 @@ async function finishSurvey() {
     S.prefs.habitats = surveyPick.habitats;
     S.prefs.nameSet = surveyPick.nameSet;
     const ok = await chooseArea(surveyPick.area);
-    $('surveyDone').disabled = false;
+    renderSurveyStep();
     if (!ok) return;
     applyLevel(surveyPick.level);
     S.prefs.surveyDone = true;
