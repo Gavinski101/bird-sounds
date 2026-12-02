@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.8 (2026-12-02)
+- Phone back button: closes tooltips, popups, sheets and "More about this bird" first, steps back through the first-open questions, and returns to Study from other tabs; it only leaves the app from the Study card with nothing open.
+- Faster learning: right answers in a row count extra (2nd in a row +1, 3rd +2, up to +3), and bronze needs 5 points instead of 6, so 2 right in a row from memory earns bronze. Silver and gold checks get the same in-a-row bonus.
+
 ## 2.3.7 (2026-12-02)
 - Small, zoomed or big-text phones (compact layout): the choice card fits on one screen with no scrolling. Player in one row (play button beside the bar), smaller header and clue, choices in one column, one line each.
 - Answer and intro cards: the photo shrinks just enough for name, photo, clue and buttons to fit; after answering from the choices only your pick and the right bird stay listed.

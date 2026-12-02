@@ -15,7 +15,11 @@
 // harder recordings don't make a bird look hard for beginners (shared difficulty).
 
 export const START_POOL = 20;
-export const MASTER_SCORE = 6;
+export const MASTER_SCORE = 5; // v2.3.8 (was 6): with STREAK_BONUS, 2 right in a row from memory = bronze
+// v2.3.8 (user: parents got bored, too many right answers needed): each right answer in a row is
+// worth more than the one before: +1 for the 2nd in a row, +2 for the 3rd, up to STREAK_BONUS_MAX.
+export const STREAK_BONUS_MAX = 3;
+const streakBonus = (runBefore) => Math.min(runBefore || 0, STREAK_BONUS_MAX);
 export const MIN_LEARNING = 8;   // unlock more birds when fewer than this are still being learned
 export const UNLOCK_STEP = 5;
 // Working set (v2.2.5): at most this many met-but-unmastered birds are tested at once, however
@@ -334,23 +338,26 @@ export function answer(state, species, id, { correct, hinted = false, pair = nul
     if (correct) {
       event = 'remembered';
       if (climbing) {
-        b.up = (b.up || 0) + (hinted ? 1 : 2);
+        // Silver/gold: the bonus counts only medal checks in a row (b.cr), not the learning run.
+        b.up = (b.up || 0) + (hinted ? 1 : 2) + streakBonus(b.cr);
+        b.cr = (b.cr || 0) + 1;
         if (b.up >= MEDAL_SCORE) {
           b.medal = level;
           b.up = 0;
+          b.cr = 0;
           b.iv = FIRST_INTERVAL;
           event = 'medal';
         } else b.iv = Math.min(Math.max(b.iv, FIRST_INTERVAL) * 2, CLIMB_MAX);
       } else b.iv = Math.min(b.iv * 2, b.medal >= MEDALS ? MAX_INTERVAL : CLIMB_MAX);
       b.due = state.n + b.iv;
     } else {
-      if (climbing) b.up = Math.max((b.up || 0) - 1, 0); // harder recordings: a miss costs 1
+      if (climbing) { b.up = Math.max((b.up || 0) - 1, 0); b.cr = 0; } // harder recordings: a miss costs 1
       b.iv = FIRST_INTERVAL;
       b.due = state.n + (b.missRun >= 2 ? MISS_REST : 3) + Math.floor(rand() * 3);
       event = 'slipped';
     }
   } else if (correct) {
-    b.s += hinted ? 1 : 2;
+    b.s += (hinted ? 1 : 2) + streakBonus(runBefore);
     // RUN_TO_NEARLY right in a row (picks or from memory) and it's nearly mastered: no more
     // choices, one right answer from memory masters it (v1.9.8, user: a bird at 20 right / 8
     // wrong was still not mastered).

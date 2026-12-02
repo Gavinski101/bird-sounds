@@ -91,13 +91,14 @@ function play(state, knows, cards) {
   assert.ok(s.birds[m].due <= s.n + 5);
 }
 
-// Medals: mastering = bronze; then checks are silver-level cards, 3 right = silver, then gold.
+// Medals: mastering = bronze (2 right in a row from memory since v2.3.8); then checks are
+// silver-level cards, 2 right in a row = silver, then gold.
 // Silver/gold answers are kept apart from right/wrong (shared difficulty uses those).
 {
   const s = L.newState();
   L.ensurePool(s, species);
   L.introduced(s, 'b0');
-  for (let i = 0; i < 3; i++) L.answer(s, species, 'b0', { correct: true }, rand);
+  for (let i = 0; i < 2; i++) L.answer(s, species, 'b0', { correct: true }, rand);
   const b = s.birds.b0;
   assert.equal(L.medalOf(b), 1);
   assert.equal(L.cardLevel(s, 'b0'), 2);
@@ -113,12 +114,13 @@ function play(state, knows, cards) {
   L.answer(s, species, 'b0', { correct: false, level: 3 }, rand);
   assert.equal(L.medalOf(b), 2); // never taken away
   assert.equal(b.uw, 1);
-  // One shared total: 1 clean (+2) and 2 with hints (+1 each) = 4 points = gold.
-  L.answer(s, species, 'b0', { correct: true, level: 3 }, rand);
+  // One shared total, more for each check in a row (v2.3.8): 1 with a hint (+1), then 1 with a
+  // hint 2nd in a row (+1 +1) = 3, then a miss (-1, run reset), then clean 2nd... = gold.
+  L.answer(s, species, 'b0', { correct: true, hinted: true, level: 3 }, rand); // 1
   assert.equal(L.medalOf(b), 2);
-  L.answer(s, species, 'b0', { correct: true, hinted: true, level: 3 }, rand);
+  L.answer(s, species, 'b0', { correct: true, hinted: true, level: 3 }, rand); // 1 + 2 = 3
   assert.equal(L.medalOf(b), 2);
-  assert.equal(L.answer(s, species, 'b0', { correct: true, hinted: true, level: 3 }, rand), 'medal');
+  assert.equal(L.answer(s, species, 'b0', { correct: true, hinted: true, level: 3 }, rand), 'medal'); // 3 + 3 = 6
   assert.equal(L.medalOf(b), 3);
   assert.equal(L.cardLevel(s, 'b0'), 3);
   assert.deepEqual(L.medalCounts(s, species), { 1: 0, 2: 0, 3: 1 });
@@ -150,15 +152,15 @@ function play(state, knows, cards) {
   assert.ok(seen.has(2) && seen.has(3), [...seen].join());
 }
 
-// Hints halve the gain (+1), but 2 right in a row make it nearly mastered (v2.2.4):
-// hinted only = 4 answers to master (1, 2 -> 4, 5, 6).
+// Hints halve the gain (+1), each answer in a row adds 1 more (v2.3.8):
+// hinted only = 3 answers to master (1, +2 = 3, +3 = 6).
 {
   const s = L.newState();
   L.ensurePool(s, species);
   L.introduced(s, 'b0');
   let ev = null, n = 0;
   while (!ev) { ev = L.answer(s, species, 'b0', { correct: true, hinted: true }, rand); n++; }
-  assert.equal(n, 4);
+  assert.equal(n, 3);
 }
 
 // A wrong pick from the choices costs 1, a miss from memory 2; a miss breaks the run (v1.9.8).
@@ -439,7 +441,7 @@ function play(state, knows, cards) {
   assert.equal(ev, 'mastered');
   assert.equal(L.medalOf(s.birds.b0), 2);
   assert.equal(L.cardLevel(s, 'b0'), 3);
-  assert.equal(s.birds.b0.firstM, 3);
+  assert.equal(s.birds.b0.firstM, 2); // 2 right in a row from memory (v2.3.8)
 }
 
 // v2.0.3: right answers wear mix-ups down; a miss after a run of right answers costs 1.

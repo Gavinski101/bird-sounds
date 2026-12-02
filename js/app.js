@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.7';
+const VERSION = '2.3.8';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -791,25 +791,25 @@ const TIPS = {
   inPlay: "Birds in play: the ones you've met plus any waiting to be introduced. More are added as you learn these.",
   met: "Birds you've been introduced to and are now being tested on (includes learnt ones).",
   confused: 'Birds you have mixed this one up with: from wrong clue choices and what you said you thought it was. Pairs you mix up 2+ times get compare cards.',
-  mastered: "Learnt birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Learnt = birds you know: 3 right in a row (the last without choices), or 6 points, earns bronze. They still come back now and then, with harder recordings, to earn silver and gold.",
+  mastered: "Learnt birds by medal: 🥉 bronze, 🥈 silver, 🥇 gold. Learnt = birds you know: 5 points earns bronze, and right answers in a row count extra, so 2 right in a row from memory does it. They still come back now and then, with harder recordings, to earn silver and gold.",
   medal: {
     1: 'Bronze: learnt on its 1-2 study recordings (its typical sound).',
     2: "Silver: also known on its varied sounds: random recordings from the bird's other good ones, other calls and songs included.",
     3: 'Gold: known from any recording of it at all, any quality, in random order.',
   },
   level: {
-    2: 'Silver test: a random recording from this bird\'s varied sounds. 4 points earns silver: clean right +2, with a clue +1, a miss -1, all in one total. Medals are never taken away; a miss just brings it back sooner.',
-    3: 'Gold test: any recording of this bird, in random order. 4 points earns gold: clean right +2, with a clue +1, a miss -1, all in one total. Medals are never taken away.',
+    2: 'Silver test: a random recording from this bird\'s varied sounds. 4 points earns silver: clean right +2, with a clue +1, each check in a row 1 more, a miss -1, all in one total. Medals are never taken away; a miss just brings it back sooner.',
+    3: 'Gold test: any recording of this bird, in random order. 4 points earns gold: clean right +2, with a clue +1, each check in a row 1 more, a miss -1, all in one total. Medals are never taken away.',
   },
   habitat: "Where this bird is usually found. From AVONET (Tobias et al. 2022, CC BY 4.0), plus extra habitats for birds often heard elsewhere too.",
   habitats: 'Birds of the habitats you pick come into play first, in the usual order among themselves; the other birds follow after them. Pick none to mix all habitats. Progress on every bird is kept.',
-  points: 'One total for each bird: a clean right answer adds 2 points, one with a clue adds 1; a miss takes 2 off (1 when picking from the 4 choices). 2 right in a row and it has at least 4 points; 3 right in a row with the last from memory = learnt (🥉 bronze). 6 points does it too. Hinted and clean answers count together, so e.g. 2 clean + 2 with hints is enough.',
+  points: 'One total for each bird: a right answer from memory adds 2 points, one with choices or a clue adds 1, and each answer in a row adds 1 more than the last (2nd in a row +1, 3rd +2, 4th +3). A miss takes 2 off (1 when picking from the 4 choices) and starts the run again. 5 points = learnt (🥉 bronze): e.g. 2 right in a row from memory, or 2 right picks and then 1 from memory.',
   medalAnswers: 'Answers on silver and gold cards. Counted apart, so the harder recordings do not make this bird look hard for others.',
   streak: 'Birds right in a row: now / your record. A miss starts the current run again from 0. Answers with a clue still count.',
   accuracy: 'How many of your last 20 answers were right.',
   recInfo: "Which recording of this bird is playing. The first 1-2 are your study recordings. Long recordings play only their first part (at least 15 s, longer when people tend to listen longer); tap play again when it stops to hear the rest. \"Other recording\" (and ‹ to go back) plays another recording of the SAME bird: every xeno-canto recording of it made in Africa, nearest to your region and best quality first. The green flag beside it rates or flags this recording; rate one 4-5 stars to make it a study recording. Rated 3.8 (5) = everyone's average rating and how many people rated it.",
   family: 'The bird family this species belongs to.',
-  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s learnt (🥉 bronze); after a miss the choices come back. Turn this off in Settings → Playback.',
+  autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), more for each right answer in a row; a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s learnt (🥉 bronze); after a miss the choices come back. Turn this off in Settings → Playback.',
   share: 'Optional. When on, your answers, how long recordings took to start and how long you listened, and the birds you mix up are added (with no name and no email) to totals that help everyone: the best recordings are picked, hard birds come later for new learners, and sound-alikes are kept apart. Flags and star ratings you give always count (also anonymous), as you give them on purpose. You still get the benefit of the totals either way. Your progress itself is always saved with your account.',
   soundClue: "A description of this bird's sound. Words from the birds' names are hidden (…) so it doesn't give the answer away.",
   sharedOff: 'Enough of the people who heard this recording flagged it or rated it low that it is no longer used (one person alone only moves it to the back). "Use anyway" brings it back for you.',
@@ -2290,7 +2290,7 @@ function medalNextText(id) {
   if (!b?.intro || m >= 3) return '';
   if (!b.m) {
     const lvl = Math.min(S.learn.startLevel || 1, 3);
-    return `${MEDAL[lvl]} Learnt at ${L.MASTER_SCORE} points (or 3 right in a row): ${Math.max(0, b.s)} of ${L.MASTER_SCORE} so far`;
+    return `${MEDAL[lvl]} Learnt at ${L.MASTER_SCORE} points (answers in a row count extra): ${Math.max(0, b.s)} of ${L.MASTER_SCORE} so far`;
   }
   return `Next: ${MEDAL[m + 1]} ${MEDAL_NAME[m + 1]} (${LEVEL_NAME[m + 1]}): ${b.up || 0} of ${L.MEDAL_SCORE} points`;
 }
@@ -2328,10 +2328,10 @@ function renderProgress() {
     <p class="muted small">${distinct
     ? `You start with common birds around ${esc(area)} that have distinctive calls. Birds that sound alike (one family, or pairs people often mix up) are spread out and come later.`
     : `You start with the most common birds around ${esc(area)}.`}
-    Get a bird right 3 times in a row (the last one without choices) and it's learnt: 🥉 bronze. Silver and gold come later with harder recordings.
+    Right answers in a row count extra: get a bird right 2 times in a row from memory (or 2 picks and then 1 from memory) and it's learnt: 🥉 bronze. Silver and gold come later with harder recordings.
     New birds join as you learn others.</p>
     <details class="more-info"><summary>More detail</summary><p class="muted small">
-    Points: +2 for a right answer from memory, +1 with choices or a clue, a miss takes 1-2 off; 6 points also earns bronze.
+    Points: +2 for a right answer from memory, +1 with choices or a clue, plus 1 more for each answer in a row (up to +3); a miss takes 1-2 off and starts the run again; 5 points = bronze.
     At most 30 birds are being learnt at once. When fewer than 8 are still being learnt, the next 5 join, and a new bird joins at least every 15 cards (every 30 while 3 or more are a struggle).
     Missed birds come back after a few cards (missed twice in a row: a bit later); learnt birds come back less and less often. Change the order in Settings.</p></details>
   </div>
@@ -3180,6 +3180,47 @@ function fitScreen() {
   t.remove();
   document.documentElement.classList.toggle('compact', bigText || innerWidth <= 380 || innerHeight <= 720);
 }
+
+// ---------- phone back button (v2.3.8) ----------
+// User: in the installed app Android's back button closed the whole app. Now back first closes
+// whatever is open (tooltip, volume, popup, sheet, "More about this bird"), steps back through the
+// first-open questions, or returns to Study from another tab; only on the Study card with nothing
+// open does it leave the app. One extra history entry is kept while there is something to go back
+// from (armBack after each tap); popstate runs the closer and re-arms.
+function backStep() {
+  const shown = (id) => $(id) && !$(id).hidden;
+  if (!tipEl.hidden) return hideTip;
+  if ($('volRow')?.classList.contains('open')) return () => $('volRow').classList.remove('open');
+  if (shown('celebrate')) return () => $('celebrate').click();
+  if (shown('privacySheet')) return () => {}; // must answer it: back does nothing
+  if (shown('pwSheet')) return () => $('pwCancel').click();
+  if (shown('rateSheet')) return () => $('rateClose').click();
+  if (shown('areaSheet')) return () => closeAreaSheet();
+  if (shown('birdSheet')) return () => $('birdClose').click();
+  if (shown('newsSheet')) return () => $('newsOk').click();
+  if (shown('survey') && surveyStep > 1) return () => { surveyStep--; renderSurveyStep(); };
+  if (shown('survey') || shown('welcome')) return null;
+  const open = document.querySelector('details[open]');
+  if (open && open.closest('.view.active')) return () => { open.open = false; };
+  if (!$('view-study').classList.contains('active')) return () => showView('study');
+  return null;
+}
+
+let backArmed = false;
+function armBack() {
+  if (backArmed || !backStep()) return;
+  history.pushState({ birdSoundsBack: 1 }, '');
+  backArmed = true;
+}
+addEventListener('popstate', () => {
+  backArmed = false;
+  const step = backStep();
+  if (step) { step(); setTimeout(armBack, 0); }
+  else history.back(); // nothing left to close (e.g. a tooltip that timed out): leave as asked
+});
+// After every tap, once its own handler has run.
+document.addEventListener('click', () => setTimeout(armBack, 0));
+document.addEventListener('toggle', () => setTimeout(armBack, 0), true);
 
 async function start() {
   fitScreen();
