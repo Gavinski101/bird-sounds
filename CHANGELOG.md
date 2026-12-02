@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.4 (2026-12-02)
+- Compact answered choices keep their green (right) and red (wrong) borders.
+
 ## 2.3.3 (2026-12-02)
 - After answering from the choices: the choices stay compact (2 columns, smaller player) and the page scrolls to the bird's name and photo if they're out of view.
 
