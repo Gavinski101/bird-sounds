@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.3.9 (2026-12-02)
+- App icon redrawn: the three arcs are now true circles around the dot with even gaps, so their rounded ends line up (most visible on the installed app's start screen). Same design and colours.
+
 ## 2.3.8 (2026-12-02)
 - Phone back button: closes tooltips, popups, sheets and "More about this bird" first, steps back through the first-open questions, and returns to Study from other tabs; it only leaves the app from the Study card with nothing open.
 - Faster learning: right answers in a row count extra (2nd in a row +1, 3rd +2, up to +3), and bronze needs 5 points instead of 6, so 2 right in a row from memory earns bronze. Silver and gold checks get the same in-a-row bonus.

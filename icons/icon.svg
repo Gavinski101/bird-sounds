@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#1f6b4a"/>
-  <circle cx="176" cy="256" r="44" fill="#fff"/>
-  <g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round">
-    <path d="M250 196a84 84 0 0 1 0 120"/>
-    <path d="M300 150a150 150 0 0 1 0 212"/>
-    <path d="M350 104a216 216 0 0 1 0 304" stroke="#f0b84a"/>
+  <!-- v2.3.9: the three arcs are true circles around the dot, all spanning +-45 degrees, so their
+       rounded ends line up on two straight rays, with even gaps (before, each arc had its own centre
+       and sweep). -->
+  <g transform="translate(-10 0)">
+    <circle cx="176" cy="256" r="44" fill="#fff"/>
+    <g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round">
+      <path d="M239.64 192.36A90 90 0 0 1 239.64 319.64"/>
+      <path d="M282.07 149.93A150 150 0 0 1 282.07 362.07"/>
+      <path d="M324.49 107.51A210 210 0 0 1 324.49 404.49" stroke="#f0b84a"/>
+    </g>
   </g>
 </svg>
