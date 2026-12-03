@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.3.9';
+const VERSION = '2.4.0';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1777,6 +1777,7 @@ function fitPhoto() {
   const img = $('revealPhoto');
   if (img.hidden || !img.naturalHeight) return;
   img.style.maxHeight = '';
+  if ($('moreInfo').open) return; // full size while "More about this bird" is open (v2.4.0, user)
   const limit = document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight;
   const over = $('card').getBoundingClientRect().bottom + scrollY - limit + 4; // page height past the tab bar
   if (over > 0) img.style.maxHeight = `${Math.max(80, img.getBoundingClientRect().height - over)}px`;
@@ -1798,6 +1799,20 @@ function showAnswer() {
   if (!img.hidden && !img.complete) img.addEventListener('load', go, { once: true });
   go();
 }
+
+// "More about this bird" opened: photo back to full size, then scroll down so the buttons under
+// it (Next bird / Knew it) are in view (v2.4.0, user). Closed: shrink the photo to fit again.
+$('moreInfo').addEventListener('toggle', () => {
+  const open = $('moreInfo').open;
+  $('card').classList.toggle('info-open', open);
+  if (!open) { fitPhoto(); return; }
+  fitPhoto();
+  requestAnimationFrame(() => {
+    const visBottom = Math.min(innerHeight, document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight) - 8;
+    const need = $('actions').getBoundingClientRect().bottom - visBottom;
+    if (need > 4) scrollBy({ top: need, behavior: 'smooth' });
+  });
+});
 
 $('playBtn').addEventListener('click', () => {
   const r = currentRec();

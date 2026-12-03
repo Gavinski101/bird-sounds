@@ -635,6 +635,8 @@ html.compact #recInfo { display: none; }
 html.compact #cardHab { row-gap: 3px; }
 html.compact #cardHab .chip { white-space: nowrap; }
 html.compact #card.revealed .photo { max-height: clamp(90px, calc(100dvh - 470px), 240px); }
+/* "More about this bird" open: photo at full size again (v2.4.0, user). */
+html #card.revealed.info-open .photo { max-height: 300px; }
 /* After answering from the choices: keep only your pick and the right bird (the name and photo
    are what matter now). */
 html.compact #card.picking .choice:disabled:not(.right):not(.wrong) { display: none; }

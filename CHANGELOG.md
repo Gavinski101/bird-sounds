@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.0 (2026-12-03)
+- Opening "More about this bird" shows the photo at full size and scrolls down so the Next bird / Knew it buttons are in view.
+
 ## 2.3.9 (2026-12-02)
 - App icon redrawn: the three arcs are now true circles around the dot with even gaps, so their rounded ends line up (most visible on the installed app's start screen). Same design and colours.
 
