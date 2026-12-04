@@ -38,7 +38,10 @@
       <div class="top-title">Bird Sounds</div>
       <div class="top-sub" id="topSub">Loading…</div>
     </div>
-    <button class="avatar signed-out" id="avatarBtn" aria-label="Account"></button>
+    <div class="top-actions">
+      <button class="install-btn" id="installBtn" type="button" hidden aria-label="Install the app" title="Install the app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Install</span></button>
+      <button class="avatar signed-out" id="avatarBtn" aria-label="Account"></button>
+    </div>
   </header>
 
   <main>
@@ -106,6 +109,11 @@
       <div class="panel" id="accountPanel">
         <h2>Account</h2>
         <div id="account"></div>
+      </div>
+      <div class="panel" id="installPanel" hidden>
+        <h2>Install the app</h2>
+        <p class="muted">Put Bird Sounds on your home screen: it opens full screen from its own icon, like any other app.</p>
+        <button class="btn" id="installBtn2" type="button">Install the app</button>
       </div>
       <div class="panel">
         <h2>Your level and area</h2>
@@ -229,6 +237,16 @@
       <h2 id="newsTitle">What's new</h2>
       <ul class="news" id="newsList"></ul>
       <button class="btn block" id="newsOk">Nice, carry on</button>
+    </div>
+  </div>
+
+  <!-- Install steps: iPhone / iPad and browsers without an install popup (v2.4.1) -->
+  <div class="sheet-bg" id="installSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+      <h2 id="installTitle">Install Bird Sounds</h2>
+      <ol class="install-steps" id="installSteps"></ol>
+      <p class="muted small">It then opens from its own icon on your home screen, full screen, like any other app. Your progress comes along.</p>
+      <button class="btn block" id="installOk">Got it</button>
     </div>
   </div>
 

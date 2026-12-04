@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.1 (2026-12-04)
+- Install button left of the profile circle (and in Settings): one tap on Android and computers; on iPhone it shows the Add to Home Screen steps. Hidden once the app is installed.
+
 ## 2.4.0 (2026-12-03)
 - Opening "More about this bird" shows the photo at full size and scrolls down so the Next bird / Knew it buttons are in view.
 

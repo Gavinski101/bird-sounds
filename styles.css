@@ -80,6 +80,22 @@ a { color: var(--accent); }
   gap: 12px;
 }
 .top-text { flex: 1; min-width: 0; }
+.top-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+/* Install button left of the profile circle (v2.4.1); icon only on small / zoomed screens. */
+.install-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 36px; padding: 0 12px 0 10px;
+  border-radius: 999px; border: 2px solid var(--accent);
+  background: transparent; color: var(--accent);
+  font: inherit; font-weight: 700; font-size: 14px;
+  cursor: pointer;
+}
+.install-btn[hidden] { display: none; }
+.install-btn svg { width: 18px; height: 18px; flex: none; }
+html.compact .install-btn { width: 36px; padding: 0; justify-content: center; }
+html.compact .install-btn span { display: none; }
+.install-steps { margin: 4px 0 10px; padding-left: 22px; line-height: 1.5; }
+.install-steps li { margin: 6px 0; }
 .avatar {
   flex: none;
   width: 40px; height: 40px;
@@ -550,13 +566,13 @@ span[data-tip]:not(.chip), .stat[data-tip] b, .streak-line[data-tip] {
 
 /* Desktop: profile circle in the page's top right corner; on phones it stays in the header row. */
 @media (min-width: 760px) {
-  .avatar {
+  .top-actions {
     position: fixed;
     top: calc(14px + env(safe-area-inset-top));
     right: 20px;
     z-index: 15;
-    width: 42px; height: 42px;
   }
+  .avatar { width: 42px; height: 42px; }
 }
 
 .choice.out { opacity: 0.35; text-decoration: line-through; }

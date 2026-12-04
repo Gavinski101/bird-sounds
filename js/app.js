@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.0';
+const VERSION = '2.4.1';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -3196,6 +3196,53 @@ function fitScreen() {
   document.documentElement.classList.toggle('compact', bigText || innerWidth <= 380 || innerHeight <= 720);
 }
 
+// ---------- install button (v2.4.1) ----------
+// User: an Install button left of the profile circle (+ Settings), hidden once installed.
+// Android / desktop Chrome and Edge: the browser's own install popup (beforeinstallprompt).
+// iPhone / iPad (no install API) and Firefox: a sheet with the steps.
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const UA = navigator.userAgent;
+const isFirefoxAndroid = /Android/.test(UA) && /Firefox/.test(UA);
+let installEvt = null;   // the saved install popup
+let installSeen = false; // the browser offered an install this session (stays offered after "Cancel")
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; installSeen = true; updateInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; installSeen = false; updateInstall(); });
+function updateInstall() {
+  const offer = !isStandalone() && (!!installEvt || installSeen || isIOS || isFirefoxAndroid);
+  $('installBtn').hidden = !offer;
+  $('installPanel').hidden = !offer;
+}
+function installSteps() {
+  if (isIOS) {
+    const m = UA.match(/OS (\d+)_(\d+)/);
+    const ver = m ? +m[1] + +m[2] / 100 : 99;
+    if (/CriOS|FxiOS|EdgiOS/.test(UA) && ver < 16.04) return ['Open this page in <b>Safari</b> (on this iOS version only Safari can add apps to the home screen).', 'Then tap Install there.'];
+    const share = /CriOS/.test(UA) ? 'Tap the <b>Share</b> button in the address bar (top right).'
+      : /FxiOS/.test(UA) ? 'Tap the menu <b>☰</b>, then <b>Share</b>.'
+      : /EdgiOS/.test(UA) ? 'Tap the menu <b>…</b>, then <b>Share</b>.'
+      : 'Tap the <b>Share</b> button (a square with an arrow). On newer iPhones it is inside the <b>•••</b> menu at the bottom; on an iPad it is at the top.';
+    return [share, 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b> (leave “Open as Web App” on if you see it).'];
+  }
+  return ['Tap the browser menu <b>⋮</b> (top right).', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Tap <b>Install</b> to confirm.'];
+}
+async function doInstall() {
+  if (installEvt) {
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    await e.userChoice.catch(() => null);
+    updateInstall();
+    return;
+  }
+  $('installSteps').innerHTML = installSteps().map((s) => `<li>${s}</li>`).join('');
+  $('installSheet').hidden = false;
+}
+$('installBtn').addEventListener('click', doInstall);
+$('installBtn2').addEventListener('click', doInstall);
+$('installOk').addEventListener('click', () => { $('installSheet').hidden = true; });
+$('installSheet').addEventListener('click', (e) => { if (e.target === $('installSheet')) $('installSheet').hidden = true; });
+matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstall);
+updateInstall();
+
 // ---------- phone back button (v2.3.8) ----------
 // User: in the installed app Android's back button closed the whole app. Now back first closes
 // whatever is open (tooltip, volume, popup, sheet, "More about this bird"), steps back through the
@@ -3213,6 +3260,7 @@ function backStep() {
   if (shown('areaSheet')) return () => closeAreaSheet();
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => $('newsOk').click();
+  if (shown('installSheet')) return () => $('installOk').click();
   if (shown('survey') && surveyStep > 1) return () => { surveyStep--; renderSurveyStep(); };
   if (shown('survey') || shown('welcome')) return null;
   const open = document.querySelector('details[open]');
