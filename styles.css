@@ -385,10 +385,12 @@ select, textarea {
 }
 textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 /* Feedback (v2.4.3) */
-textarea.fb-text { font-family: inherit; font-size: 15px; resize: vertical; }
+/* No drag handle (a finger scrolling past it shrank the box, v2.4.4); grows with the text instead. */
+textarea.fb-text { font-family: inherit; font-size: 15px; resize: none; min-height: 7.5em; max-height: 60dvh; field-sizing: content; box-sizing: border-box; }
 .fb-email { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); margin-top: 4px; box-sizing: border-box; }
 .fb-count { text-align: right; min-height: 1em; margin: 2px 0 6px; }
 .fb-msg { margin: 8px 0 0; font-weight: 650; }
+.fb-addr { color: var(--text); user-select: all; overflow-wrap: anywhere; }
 .fb-msg.ok { color: var(--accent); }
 .fb-msg.err { color: var(--bad); }
 .fb-inbox { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }

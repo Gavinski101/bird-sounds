@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.4 (2026-12-04)
+- Feedback box keeps its size (no drag handle; it grows as you type), and the email address is shown in full.
+
 ## 2.4.3 (2026-12-04)
 - Send feedback from Settings: write a message (with an optional email for a reply) and it goes straight to us, or email it instead. Supabase snippet 19.
 - Owner only: a Feedback inbox in Settings, and a badge on the profile circle with the number of new messages.
