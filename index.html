@@ -41,6 +41,7 @@
     <div class="top-actions">
       <button class="install-btn" id="installBtn" type="button" hidden aria-label="Install the app" title="Install the app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Install</span></button>
       <button class="avatar signed-out" id="avatarBtn" aria-label="Account"></button>
+      <span class="fb-badge" id="fbBadge" hidden></span>
     </div>
   </header>
 
@@ -162,6 +163,22 @@
           <button class="btn" id="copyCode">Copy my code</button>
           <button class="btn ghost" id="loadCode">Load pasted code</button>
         </div>
+      </div>
+      <div class="panel" id="feedbackPanel">
+        <h2>Send feedback</h2>
+        <p class="muted">Ideas, problems, anything you'd like changed. For a bad recording, use the green flag on the card instead.</p>
+        <textarea class="fb-text" id="fbText" rows="4" maxlength="2000" placeholder="What would you like to tell us?"></textarea>
+        <div class="fb-count small muted" id="fbCount"></div>
+        <label class="small muted" for="fbEmail">Your email, if you'd like a reply (optional)</label>
+        <input class="fb-email" id="fbEmail" type="email" autocomplete="email" maxlength="200" placeholder="you@example.com">
+        <div class="btn-row"><button class="btn" id="fbSend" type="button">Send</button></div>
+        <p class="small fb-msg" id="fbMsg" hidden></p>
+        <p class="small muted">Sent along with it: app version, phone or computer, screen size, installed app or browser, and the bird on your card.
+          Prefer email, or want to add screenshots? <a href="#" id="fbMail">Email us instead</a>.</p>
+        <details class="fb-inbox" id="fbInbox" hidden>
+          <summary id="fbInboxSum">Feedback inbox</summary>
+          <div id="fbList"></div>
+        </details>
       </div>
       <div class="panel">
         <h2>Start again</h2>

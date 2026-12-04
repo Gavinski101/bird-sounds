@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.3 (2026-12-04)
+- Send feedback from Settings: write a message (with an optional email for a reply) and it goes straight to us, or email it instead. Supabase snippet 19.
+- Owner only: a Feedback inbox in Settings, and a badge on the profile circle with the number of new messages.
+
 ## 2.4.2 (2026-12-04)
 - Small screens: the Install icon now has "Install" written underneath.
 

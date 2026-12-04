@@ -7,6 +7,7 @@
 -- Includes by_app_version / per_day (v2.2.6): learning right %, medal-check miss %, birds newly mastered
 -- and answers per mastered bird, per app version, to see whether each change helped. Days before
 -- v2.2.6 have no version or right/wrong split ("before 2.2.6").
+-- Includes feedback (v2.4.3, snippet 19 must be run first): totals and the latest 20 messages.
 -- Tip: click the json cell and copy it, or paste it to Claude to read.
 with
 everyone as (select * from public.progress),
@@ -180,6 +181,16 @@ select jsonb_build_object(
       from birds b left join nm n on n.id = b.bird
       where not coalesce((b.v->>'m')::boolean, false) and coalesce((b.v->>'right')::int, 0) + coalesce((b.v->>'wrong')::int, 0) >= 8
       order by coalesce((b.v->>'right')::int, 0) + coalesce((b.v->>'wrong')::int, 0) desc limit 15) y),
+
+  -- Feedback sent from Settings (snippet 19 must have been run). No emails: has_reply_email only.
+  'feedback', (select jsonb_build_object(
+      'total', (select count(*) from public.feedback),
+      'last_7_days', (select count(*) from public.feedback where created_at > now() - interval '7 days'),
+      'latest', (select coalesce(jsonb_agg(x order by x->>'at' desc), '[]') from (
+          select jsonb_build_object('at', created_at, 'account', left(user_id::text, 8), 'message', message,
+            'has_reply_email', reply_email is not null, 'version', details->>'v', 'device', details->>'device',
+            'screen', details->>'screen', 'installed', details->>'installed', 'card', details->>'bird') as x
+          from public.feedback order by created_at desc limit 20) y))),
 
   'mixed_up_pairs', (select coalesce(jsonb_agg(x), '[]') from (
       select jsonb_build_object('a', coalesce(na.name, m.a), 'b', coalesce(nb.name, m.b), 'people', m.users, 'times', m.times) as x

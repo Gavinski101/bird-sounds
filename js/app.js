@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.2';
+const VERSION = '2.4.3';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -161,7 +161,7 @@ function afterAdopt() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') syncNow();
+  if (document.visibilityState === 'visible') { syncNow(); checkFeedback(); }
   else if (S.sync?.dirty) pushNow().catch(() => {});
 });
 window.addEventListener('online', () => syncNow());
@@ -180,6 +180,7 @@ function renderAccount() {
   if (species.length) {
     updateOwner().then((changed) => {
       if (!changed) return;
+      checkFeedback(true);
       applyArea();
       renderTop();
       if ($('view-settings').classList.contains('active')) renderSettings();
@@ -2065,6 +2066,7 @@ function renderAvatar() {
 $('avatarBtn').addEventListener('click', () => {
   if (overlayOpen()) return;
   showView('settings');
+  if (isOwner && fbNew()) { $('fbInbox').open = true; $('feedbackPanel').scrollIntoView({ block: 'start' }); return; } // owner: new feedback first
   $('accountPanel').scrollIntoView({ block: 'start' });
 });
 
@@ -2404,6 +2406,8 @@ function applyTheme() {
 
 function renderSettings() {
   $('codePanel').hidden = Sync.signedIn(); // signed in: the account moves progress (v2.2.7)
+  if (!fbEmailTouched && Sync.signedIn()) $('fbEmail').value = Sync.email();
+  checkFeedback();
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   $('accentOpts').innerHTML = Object.entries(ACCENTS).map(([k, v]) =>
     `<button type="button" class="theme-opt ${k === accentOf() ? 'on' : ''}" data-accent-pick="${k}" aria-pressed="${k === accentOf()}">
@@ -3196,6 +3200,120 @@ function fitScreen() {
   document.documentElement.classList.toggle('compact', bigText || innerWidth <= 380 || innerHeight <= 720);
 }
 
+// ---------- feedback (v2.4.3) ----------
+// User: everyone can send feedback from Settings (saved in Supabase, supabase/19-feedback.sql),
+// or email it instead. The owner reads it in Settings → Feedback inbox; a badge on the profile
+// circle shows how many are new (prefs.fbSeen = newest one read, synced).
+const FB_MAIL = 'birdsoundsappsa@gmail.com';
+const FB_DAY_MAX = 5; // per device per day (the database also limits)
+let fbEmailTouched = false;
+let fbItems = [];
+let fbLast = 0;
+
+function deviceText() {
+  const ua = navigator.userAgent;
+  const iosV = (ua.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.');
+  const os = isIOS ? `${/iPad/.test(ua) || /Mac/.test(ua) ? 'iPad' : 'iPhone'} iOS ${iosV}`
+    : /Android/.test(ua) ? `Android ${(ua.match(/Android ([\d.]+)/) || [])[1] || ''}`
+    : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'other';
+  const br = /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'other';
+  return `${os.trim()}, ${br}`;
+}
+
+function fbDetails() {
+  return {
+    v: VERSION,
+    device: deviceText(),
+    screen: `${innerWidth}x${innerHeight} @${Math.round(devicePixelRatio * 100) / 100}x`,
+    compact: document.documentElement.classList.contains('compact'),
+    installed: isStandalone(),
+    signedIn: Sync.signedIn(),
+    bird: cur?.id && byId[cur.id] ? `${nm(byId[cur.id])} (${cur.stage || ''})` : '',
+    area: S.prefs.area || '',
+    ua: navigator.userAgent.slice(0, 300),
+  };
+}
+
+function fbMailHref() {
+  const d = fbDetails();
+  const body = `${$('fbText').value.trim()}\n\n\n---\nBird Sounds v${d.v} · ${d.device} · ${d.screen} · ${d.installed ? 'installed app' : 'browser'}${d.bird ? ` · card: ${d.bird}` : ''}`;
+  return `mailto:${FB_MAIL}?subject=${encodeURIComponent(`Bird Sounds feedback (v${VERSION})`)}&body=${encodeURIComponent(body)}`;
+}
+
+const fbSentToday = () => {
+  try { return JSON.parse(localStorage.getItem('bird-sounds-fb') || '[]').filter((t) => Date.now() - t < 864e5); } catch { return []; }
+};
+const fbCount = () => { const n = $('fbText').value.length; $('fbCount').textContent = n > 1500 ? `${n} / 2000` : ''; };
+function fbMsg(text, ok) {
+  $('fbMsg').textContent = text;
+  $('fbMsg').className = `small fb-msg ${ok ? 'ok' : 'err'}`;
+  $('fbMsg').hidden = false;
+}
+
+$('fbText').addEventListener('input', () => { fbCount(); $('fbMsg').hidden = true; });
+$('fbEmail').addEventListener('input', () => { fbEmailTouched = true; });
+$('fbMail').addEventListener('click', (e) => { e.preventDefault(); location.href = fbMailHref(); });
+$('fbSend').addEventListener('click', async () => {
+  const text = $('fbText').value.trim();
+  if (!text) { fbMsg('Write something first.'); $('fbText').focus(); return; }
+  const sent = fbSentToday();
+  if (sent.length >= FB_DAY_MAX) { fbMsg('That’s a lot of feedback for one day, thank you! Please send more tomorrow, or email us.'); return; }
+  const mail = $('fbEmail').value.trim();
+  if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { fbMsg('That email address looks incomplete.'); return; }
+  $('fbSend').disabled = true;
+  try {
+    await Sync.sendFeedback({ message: text, reply_email: mail || null, details: fbDetails() });
+    try { localStorage.setItem('bird-sounds-fb', JSON.stringify([...sent, Date.now()])); } catch { /* fine */ }
+    $('fbText').value = '';
+    fbCount();
+    fbMsg(mail ? 'Sent, thank you! Any reply will go to that email address.' : 'Sent, thank you!', true);
+    checkFeedback(true);
+  } catch (e) {
+    fbMsg(navigator.onLine ? `Couldn’t send (${e.message}). Try again, or email us instead.` : 'You’re offline. Try again when you have signal, or email us instead.');
+  } finally {
+    $('fbSend').disabled = false;
+  }
+});
+
+// Owner only (the database lets nobody else read feedback).
+const fbNew = () => fbItems.filter((f) => !S.prefs.fbSeen || f.created_at > S.prefs.fbSeen).length;
+async function checkFeedback(force) {
+  if (!isOwner || !Sync.signedIn()) { fbItems = []; renderFbBadge(); return; }
+  if (!force && Date.now() - fbLast < 5 * 60e3) return;
+  fbLast = Date.now();
+  try { fbItems = (await Sync.feedbackList(100)) || []; } catch { return; }
+  renderFbBadge();
+  if ($('fbInbox').open) renderFbInbox();
+}
+function renderFbBadge() {
+  const n = isOwner ? fbNew() : 0;
+  $('fbBadge').hidden = !n;
+  $('fbBadge').textContent = n > 99 ? '99+' : String(n);
+  $('avatarBtn').setAttribute('aria-label', n ? `Account (${n} new feedback)` : 'Account');
+  $('avatarBtn').title = n ? `${n} new feedback` : '';
+  $('fbInbox').hidden = !isOwner;
+  $('fbInboxSum').textContent = `Feedback inbox (${fbItems.length})${n ? ` · ${n} new` : ''}`;
+}
+function renderFbInbox() {
+  const seen = S.prefs.fbSeen;
+  $('fbList').innerHTML = fbItems.length ? fbItems.map((f) => {
+    const d = f.details || {};
+    const when = new Date(f.created_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
+    const reply = f.reply_email
+      ? `<a href="mailto:${esc(f.reply_email)}?subject=${encodeURIComponent('Re: your Bird Sounds feedback')}">${esc(f.reply_email)}</a>` : 'no reply email';
+    const meta = [when, d.v && `v${d.v}`, d.device, d.screen, d.installed ? 'installed' : 'browser', d.signedIn ? 'signed in' : 'not signed in',
+      d.area && `region ${d.area}`, d.bird && `card: ${d.bird}`].filter(Boolean).map(esc).join(' · ');
+    return `<div class="fb-item ${!seen || f.created_at > seen ? 'new' : ''}"><p>${esc(f.message)}</p><div class="fb-meta">${meta} · ${reply}</div></div>`;
+  }).join('') : '<p class="muted">No feedback yet.</p>';
+}
+$('fbInbox').addEventListener('toggle', () => {
+  if (!$('fbInbox').open) return;
+  renderFbInbox(); // new ones keep their mark while the inbox is open
+  if (fbItems[0] && fbItems[0].created_at !== S.prefs.fbSeen) { S.prefs.fbSeen = fbItems[0].created_at; save(); }
+  renderFbBadge();
+});
+
 // ---------- install button (v2.4.1) ----------
 // User: an Install button left of the profile circle (+ Settings), hidden once installed.
 // Android / desktop Chrome and Edge: the browser's own install popup (beforeinstallprompt).
@@ -3337,6 +3455,7 @@ async function start() {
     loadDifficulty();
     Sync.refreshProfile().then(renderAvatar).catch(() => {});
     if (await updateOwner()) { applyArea(); renderTop(); }
+    checkFeedback(true);
   } catch (e) {
     $('topSub').textContent = "Couldn't load the bird data. Check your connection and reload.";
     console.error(e);

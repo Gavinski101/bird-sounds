@@ -174,6 +174,17 @@ export async function mixStats() {
   return call('/rest/v1/rpc/mix_stats', { method: 'POST', body: {} });
 }
 
+// Feedback (supabase/19-feedback.sql): anyone can add, only the owner can read.
+export async function sendFeedback(row) {
+  let t;
+  if (auth) t = await token().catch(() => undefined);
+  await call('/rest/v1/feedback', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' }, body: row });
+}
+
+export async function feedbackList(limit = 100) {
+  return call(`/rest/v1/feedback?select=id,created_at,message,reply_email,details&order=created_at.desc&limit=${limit}`, { token: await token() });
+}
+
 export async function signOut() {
   try { await call('/auth/v1/logout', { method: 'POST', token: await token() }); } catch { /* sign out locally anyway */ }
   saveAuth(null);
