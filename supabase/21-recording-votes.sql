@@ -4,7 +4,7 @@
 -- shared scores also return voters (people who rated or flagged a recording) and bad_votes
 -- (people who flagged it or gave it 1-2 stars). The app now judges recordings by the share of
 -- the people who RATED them, not of everyone who heard them. Same as snippet 20 otherwise
--- (it still includes the skips). From now on DON'T run snippets 3, 10, 13, 14, 15, 18 or 20 again.
+-- (it still includes the skips). The older versions (3, 10, 13, 14, 15, 18, 20) are in supabase/_archive: delete them from the SQL editor.
 
 drop function if exists public.rec_scores();
 create function public.rec_scores()

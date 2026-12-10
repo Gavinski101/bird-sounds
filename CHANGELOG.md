@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.7 (2026-12-10)
+- After a wrong answer, "Bad recording? It won't count" is now a big button: rate the recording (and say why if it's 1–2 stars) and the miss is taken back.
+
 ## 2.4.6 (2026-12-10)
 - "Bad recording?" now asks for stars first; 1–2 stars then asks what's wrong (or Skip).
 - Bad recordings are cleared out faster: what counts is how the people who rated a recording rated it, so early ratings matter (Supabase snippet 21).

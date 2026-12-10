@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.6';
+const VERSION = '2.4.7';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1681,8 +1681,28 @@ function snapUndo() {
   const key = r ? recKey(r) : null;
   cur.undo = { learn: structuredClone(S.learn), streak: { ...S.streak }, rec: key, recEntry: key && S.recs[key] ? structuredClone(S.recs[key]) : null };
 }
+const FLAG_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 21V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M6 4.5h11.5l-2.6 4.2 2.6 4.3H6z" fill="currentColor"/></svg>';
+// After a miss: a big button (v2.4.7, user: like Skip, not a link). Opens the rating (stars, then
+// why); rated 1-2 = the recording was the problem, so the miss is taken back.
 const recProblemHtml = () => (cur.undo?.rec
-  ? `<p class="rec-problem">Hard to hear this bird? <button class="link" data-act="recBusy">Other sounds louder</button> · <button class="link" data-act="recBad">Bad recording</button></p>` : '');
+  ? `<button class="btn ghost wide rec-problem" data-act="recProblem">${FLAG_SVG}Bad recording? It won&rsquo;t count</button>` : '');
+
+// The recording was the problem: the miss doesn't count (everything as before the answer, but
+// keeping the new rating and flag) and the bird comes back later with another recording.
+function undoMiss() {
+  const u = cur.undo;
+  if (!u?.rec) return;
+  const now = S.recs[u.rec] || {};
+  cur.undo = null;
+  S.learn = u.learn;
+  S.streak = u.streak;
+  S.recs[u.rec] = { ...(u.recEntry || {}), stars: now.stars, flag: now.flag };
+  L.skip(S.learn, cur.id, species);
+  save();
+  renderTop();
+  toast('Not counted. That recording won’t play for you again.');
+  newCard();
+}
 
 async function grade(correct) {
   if (!cur.undo) snapUndo();
@@ -1729,21 +1749,9 @@ async function onAction(act) {
     showAnswer();
     await grade(false);
     renderCard();
-  } else if (act === 'recBusy' || act === 'recBad') {
-    // The recording was the problem: the miss doesn't count (everything as before the answer),
-    // the recording is flagged (for you at once; for everyone once enough people flag it) and
-    // the bird comes back later with another recording.
-    const u = cur.undo;
-    if (!u?.rec) return;
-    cur.undo = null;
-    S.learn = u.learn;
-    S.streak = u.streak;
-    if (u.recEntry) S.recs[u.rec] = u.recEntry; else delete S.recs[u.rec];
-    L.skip(S.learn, cur.id, species);
-    setFlag(u.rec, act === 'recBusy' ? 'busy' : 'quality'); // saves
-    renderTop();
-    toast('Not counted. That recording won’t play for you again.');
-    newCard();
+  } else if (act === 'recProblem') {
+    const r = cur.undo?.rec && currentRec();
+    if (r) openRate(r, (changed) => { if (changed && recPref(r).flag) undoMiss(); });
   } else if (act === 'got') {
     await grade(true);
     newCard();
