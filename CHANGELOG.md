@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.0 (2026-12-10)
+- "You mix these two up" cards: a flag next to each bird, to rate or flag that bird's recording.
+
 ## 2.4.9 (2026-12-10)
 - After a short copy ends, pressing play again carries on with the rest of the original recording, as before.
 

@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.9';
+const VERSION = '2.5.0';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1575,6 +1575,7 @@ function renderCard() {
           <button class="mini-play" id="cmp-${id}" data-cplay="${id}" aria-label="Play ${esc(nm(b))}">${PLAY_SVG}</button>
           ${b.photo ? `<img src="${esc(thumbUrl(b))}" alt="">` : ''}
           <div class="nm">${esc(nm(b))}</div>
+          <button class="cmp-flag" data-cflag="${id}" aria-label="Bad recording of ${esc(nm(b))}? Rate or flag it" title="Bad recording? Rate or flag it">${FLAG_SVG}</button>
         </div>`;
       }).join('');
     ha.hidden = false;
@@ -1822,6 +1823,13 @@ $('hintArea').addEventListener('click', async (e) => {
   if (cp) {
     const r = activeRecs(cp.dataset.cplay)[0];
     if (r) playRec(r, cp);
+    return;
+  }
+  // Rate / flag either bird's recording on a "You mix these two up" card (v2.5.0, user).
+  const cf = e.target.closest('[data-cflag]');
+  if (cf) {
+    const r = activeRecs(cf.dataset.cflag)[0];
+    if (r) openRate(r, (changed) => { if (changed) { stopAudio(); renderCard(); } });
     return;
   }
   const b = e.target.closest('[data-choice]');
