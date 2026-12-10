@@ -18,6 +18,10 @@ normal user), resume where they stopped, and stop at the first sign of being ref
   python scripts/build_clips.py --plan               # list what would be fetched
   python scripts/build_clips.py --sample             # 20 test birds: fetch + all test encodings + comparison page
   python scripts/build_clips.py --fetch [--limit N]  # download originals into _cache/xc_orig/
+  python scripts/build_clips.py --encode             # AAC 48 kbps copies into clips/ + data/clips.json
+
+Chosen encoding (user 2026-12-10, by ear): AAC 48 kbps mono, 12 s with a 0.4 s fade-out. 32 kbps
+sounded the same except Cape White-eye; 48 is the comfortable margin. AAC plays on every phone.
 """
 import argparse
 import html
@@ -31,6 +35,8 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CLIPS = ROOT / 'clips'
+CLIP_ARGS = ['-c:a', 'aac', '-b:a', '48k']
 ORIG = ROOT / '_cache' / 'xc_orig'
 TEST = ROOT / '_cache' / 'clip_test'
 LOGS = ROOT / '_logs'
@@ -169,6 +175,7 @@ def main():
     ap.add_argument('--plan', action='store_true')
     ap.add_argument('--sample', action='store_true')
     ap.add_argument('--fetch', action='store_true')
+    ap.add_argument('--encode', action='store_true')
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--delay', type=float, default=15)
     a = ap.parse_args()
@@ -176,7 +183,22 @@ def main():
     picks = plan(scores)
     recs = [r for rs in picks.values() for r in rs]
     print(f'{len(picks)} birds, {len(recs)} recordings allowed and not voted bad; {sum(1 for r in recs if (ORIG / (str(r["xc"]) + ".mp3")).exists())} already downloaded')
-    if a.sample:
+    if a.encode:
+        made = 0
+        for r in recs:
+            src = ORIG / f"{r['xc']}.mp3"
+            dst = CLIPS / f"{r['xc']}.m4a"
+            if src.exists() and not dst.exists():
+                encode(src, dst, CLIP_ARGS)
+                made += 1
+        manifest = {}
+        secs = {str(r['xc']): r['secs'] for rs in json.loads((ROOT / 'data' / 'calls.json').read_text(encoding='utf-8')).values() for r in rs if r.get('xc')}
+        for f in sorted(CLIPS.glob('*.m4a')):
+            manifest[f.stem] = {'s': min(CLIP_SECS, secs.get(f.stem, CLIP_SECS))}
+        (ROOT / 'data' / 'clips.json').write_text(json.dumps(manifest, separators=(',', ':')), encoding='utf-8')
+        total = sum(f.stat().st_size for f in CLIPS.glob('*.m4a'))
+        log(f'encoded {made} new; {len(manifest)} clips, {total / 1e6:.1f} MB in clips/')
+    elif a.sample:
         sample(picks, a.delay)
     elif a.fetch:
         species = json.loads((ROOT / 'data' / 'species.json').read_text(encoding='utf-8'))['species']

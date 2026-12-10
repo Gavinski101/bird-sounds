@@ -1,7 +1,7 @@
 // App shell and data: network first (so updates arrive), cache as the offline fallback.
 // Photos: served from the media cache filled by "Download for offline", else network.
 // Audio is not handled here; the app plays offline audio from blob URLs itself.
-const SHELL = 'bird-sounds-shell-v2.4.7';
+const SHELL = 'bird-sounds-shell-v2.4.8';
 const MEDIA = 'bird-sounds-media';
 const PHOTOS = 'bird-sounds-photos';
 const PHOTO_HOST = 'inaturalist-open-data.s3.amazonaws.com';
@@ -19,6 +19,7 @@ const FILES = [
   'data/areas.json',
   'data/guide.json',
   'data/habitats.json',
+  'data/clips.json',
   'manifest.webmanifest',
   'icons/icon.svg?v=2',
   'icons/icon-192.png?v=2',
@@ -42,6 +43,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Our short recording copies (v2.4.8): left to the browser (no respondWith: iPhones won't play
+  // media through a service worker reliably) and not copied into the app-shell cache; the app
+  // keeps its own saved copies in the media cache and plays those as blobs.
+  if (url.origin === location.origin && url.pathname.includes('/clips/')) return;
 
   if (url.origin === location.origin) {
     // no-cache: always revalidate with the server, so app files from different versions

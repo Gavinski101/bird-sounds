@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.8 (2026-12-10)
+- Faster sounds: many recordings now play from the app's own short copies (12 s, about a tenth of the size), served with the app instead of from xeno-canto. Credits say "shortened". More birds get copies as they're made.
+
 ## 2.4.7 (2026-12-10)
 - After a wrong answer, "Bad recording? It won't count" is now a big button: rate the recording (and say why if it's 1–2 stars) and the miss is taken back.
 

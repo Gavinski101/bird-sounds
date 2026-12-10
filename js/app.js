@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.7';
+const VERSION = '2.4.8';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -620,6 +620,16 @@ function isOff(r) {
 // then EVERY xeno-canto recording made in Africa (data/recs/<id>.json from
 // scripts/build_all_recs.py, fetched only when needed), nearest to the user and best quality
 // first (user 2026-11-18: e.g. no Southern Boubou whistle among the 8 candidates).
+// Our own short copies (v2.4.8): 12 s, mono, AAC 48 kbps, made by scripts/build_clips.py from
+// recordings whose licence allows changes (never ND), hosted with the app: ~70 KB instead of
+// ~700 KB from xeno-canto, and from GitHub's fast servers. data/clips.json = XC number -> {s: secs}.
+// A recording with a copy plays the copy; credit and ratings stay with the original (same XC key).
+let clips = {};
+const withClip = (r) => {
+  const c = r && r.xc != null && !r.clip && clips[r.xc];
+  return c ? { ...r, file: `clips/${r.xc}.m4a`, orig: r.file, secs: c.s, clip: true, t: undefined } : r;
+};
+
 const allRecs = {}; // bird id -> recordings from data/recs, once loaded
 const allRecsLoading = {};
 
@@ -627,7 +637,7 @@ function loadAllRecs(id) {
   if (allRecs[id] || allRecsLoading[id]) return allRecsLoading[id] || Promise.resolve();
   allRecsLoading[id] = fetch(`data/recs/${id}.json`)
     .then((res) => (res.ok ? res.json() : []))
-    .then((rows) => { allRecs[id] = rows.map((r) => ({ ...r, file: `https://xeno-canto.org/${r.xc}/download`, bird: id })); })
+    .then((rows) => { allRecs[id] = rows.map((r) => withClip({ ...r, file: `https://xeno-canto.org/${r.xc}/download`, bird: id })); })
     .catch(() => { allRecs[id] = []; })
     .finally(() => { delete allRecsLoading[id]; });
   return allRecsLoading[id];
@@ -678,7 +688,7 @@ const nearScore = (r) => (recKm(r) ?? 3000) + (Q_KM[r.q] ?? 600) + 40 * (r.bg ||
 // Recordings from the full list that you rated 4-5 stars become study recordings too. Their
 // details are kept with the rating (synced), since the full list isn't always loaded.
 function pickedExtras(id) {
-  return Object.values(S.recs || {}).filter((p) => p.meta?.bird === id && (p.stars || 0) >= 4).map((p) => p.meta);
+  return Object.values(S.recs || {}).filter((p) => p.meta?.bird === id && (p.stars || 0) >= 4).map((p) => withClip(p.meta));
 }
 
 // Everything "Other recording" goes through, in order.
@@ -768,7 +778,8 @@ function credit(r) {
   const link = r.src === 'inat'
     ? extLink(`https://www.inaturalist.org/observations/${r.obs}`, `iNat ${r.obs}`)
     : extLink(`https://xeno-canto.org/${r.xc}`, `XC${r.xc}`);
-  return `${esc(r.rec)} · ${link} · ${esc(r.lic)}${r.cnt ? ' · ' + esc(r.cnt) : ''}`;
+  // Our short copies say so (the licence asks for changes to be marked; same licence as the original).
+  return `${esc(r.rec)} · ${link} · ${esc(r.lic)}${r.clip ? ' · shortened' : ''}${r.cnt ? ' · ' + esc(r.cnt) : ''}`;
 }
 
 function toast(msg) {
@@ -3540,13 +3551,16 @@ async function start() {
   $('buildNo').textContent = `v${VERSION}`;
   document.querySelectorAll('[data-ver]').forEach((el) => { el.textContent = `v${VERSION}`; });
   try {
-    const [sp, cl, ar, gd, hb] = await Promise.all([
+    const [sp, cl, ar, gd, hb, cp] = await Promise.all([
       fetch('data/species.json').then((r) => r.json()),
       fetch('data/calls.json').then((r) => r.json()),
       fetch('data/areas.json').then((r) => r.json()),
       fetch('data/guide.json').then((r) => r.json()).catch(() => null),
       fetch('data/habitats.json').then((r) => r.json()).catch(() => ({})),
+      fetch('data/clips.json').then((r) => r.json()).catch(() => ({})),
     ]);
+    clips = cp;
+    for (const id of Object.keys(cl)) cl[id] = cl[id].map(withClip);
     if (gd) guide = gd;
     habitats = hb;
     allSpecies = sp.species.filter((b) => (cl[b.id] || []).length);
