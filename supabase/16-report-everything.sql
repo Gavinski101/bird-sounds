@@ -7,7 +7,7 @@
 -- Includes by_app_version / per_day (v2.2.6): learning right %, medal-check miss %, birds newly mastered
 -- and answers per mastered bird, per app version, to see whether each change helped. Days before
 -- v2.2.6 have no version or right/wrong split ("before 2.2.6").
--- Includes most_skipped_recordings (v2.4.5, snippet 20 must be run first).
+-- Includes most_skipped_recordings (v2.4.5, with voters / bad votes from v2.4.6: snippet 21 must be run first).
 -- Includes feedback (v2.4.3, snippet 19 must be run first): totals and the latest 20 messages.
 -- Tip: click the json cell and copy it, or paste it to Claude to read.
 with
@@ -183,10 +183,10 @@ select jsonb_build_object(
       where not coalesce((b.v->>'m')::boolean, false) and coalesce((b.v->>'right')::int, 0) + coalesce((b.v->>'wrong')::int, 0) >= 8
       order by coalesce((b.v->>'right')::int, 0) + coalesce((b.v->>'wrong')::int, 0) desc limit 15) y),
 
-  -- Recordings skipped with "Other recording" before answering (v2.4.5, snippet 20 must have been run).
+  -- Recordings skipped with "Other recording" before answering (v2.4.5; snippet 21 must have been run).
   'most_skipped_recordings', (select coalesce(jsonb_agg(x), '[]') from (
       select jsonb_build_object('rec', s.rec, 'skips', s.skips, 'people_skipped', s.skip_people,
-        'people_played', s.play_people, 'flags', s.flags, 'right', s.right_answers, 'wrong', s.wrong_answers) as x
+        'people_played', s.play_people, 'flags', s.flags, 'voters', s.voters, 'bad_votes', s.bad_votes, 'right', s.right_answers, 'wrong', s.wrong_answers) as x
       from public.rec_scores() s where s.skips > 0 order by s.skip_people desc, s.skips desc limit 15) y),
 
   -- Feedback sent from Settings (snippet 19 must have been run). No emails: has_reply_email only.

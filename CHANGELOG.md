@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.4.6 (2026-12-10)
+- "Bad recording?" now asks for stars first; 1–2 stars then asks what's wrong (or Skip).
+- Bad recordings are cleared out faster: what counts is how the people who rated a recording rated it, so early ratings matter (Supabase snippet 21).
+
 ## 2.4.5 (2026-12-10)
 - Missed a bird because the recording was bad? Tap "Other sounds louder" or "Bad recording" under the answer: the miss doesn't count and that recording won't play for you again.
 - The recording flag now says "Bad recording?".

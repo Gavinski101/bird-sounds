@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.5';
+const VERSION = '2.4.6';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -461,27 +461,27 @@ const recKey = (r) => (r.xc != null ? String(r.xc) : r.key);
 const recPref = (r) => S.recs[recKey(r)] || {};
 
 // Shared verdicts: every signed-in user's flags and ratings, totalled by the database.
-// Everything from other people counts as a SHARE of the people who encountered the
-// recording, never a fixed number of people (v1.8.3, user's rule: 1 of 1 counts fully,
-// 2 of 5 less, 2 of 10 less again). Flags and 1-2 star ratings move it down by that share.
-// Dropping it for everyone is a hard step, so it also weighs how many people that share rests
-// on (v1.8.4): dropped when flags / (people who encountered it + DROP_WEIGHT) >= DROP_SHARE.
-// 1 of 1 = 0.33: not dropped, only moved to the bottom; 2 of 2 = 0.5, 2 of 3 = 0.4, 5 of 10
-// = 0.42: dropped; 3 of 10 = 0.25: not. Your own rating, flag or "Use anyway" always wins.
+// v2.4.6 (user: early on, the few people who rate must be able to clear out bad recordings): the
+// share that counts is of the people who RATED or flagged a recording (voters), not of everyone
+// who heard it. bad = people who flagged it or gave it 1-2 stars. Moved down by 2 x that share;
+// dropped for everyone (a hard step, never used even when the bird has nothing better) when
+// bad / (voters + 1) >= 0.5: 1 of 1, 2 of 3, 3 of 5 drop; 1 of 2, 2 of 4 don't. Your own rating,
+// flag or "Use anyway" always wins.
 const SCORES_KEY = 'bird-sounds-scores';
-const DROP_WEIGHT = 2;
-const DROP_SHARE = 0.4;
+const DROP_SHARE = 0.5;
 let scores = {};
 try { scores = JSON.parse(localStorage.getItem(SCORES_KEY))?.map || {}; } catch { /* none yet */ }
 const shared = (r) => scores[recKey(r)];
 // People who encountered it: played it (load times, v1.7.3+), rated it or flagged it.
 const encountered = (c) => Math.max(c.playPeople || 0, c.waitPeople || 0, c.raters || 0, c.flags || 0, c.skipPeople || 0, 1);
-const flagShare = (r) => { const c = shared(r); return c ? Math.min(1, (c.flags || 0) / encountered(c)) : 0; };
+// Voters and bad votes come from the database (snippet 21); older totals fall back to flags/raters.
+const voters = (c) => c.voters || Math.max(c.raters || 0, c.flags || 0);
+const badVotes = (c) => (c.bad != null ? c.bad : Math.max(c.flags || 0, c.avg != null && c.avg <= 2 ? c.raters || 0 : 0));
+const badShare = (r) => { const c = shared(r); const v = c ? voters(c) : 0; return v ? Math.min(1, badVotes(c) / v) : 0; };
 // "Other recording" pressed on it before answering (v2.4.5, data: testers skip recordings far
 // more than they flag them; one pressed it 88 times in 59 answers, nobody but the owner flags):
 // a quiet vote, the share of the people who heard it who skipped it. Counts half a flag.
 const skipShare = (r) => { const c = shared(r); return c ? Math.min(1, (c.skipPeople || 0) / encountered(c)) : 0; };
-const lowShare = (r) => { const c = shared(r); return c && c.avg != null && c.avg <= 2 ? Math.min(1, (c.raters || 0) / encountered(c)) : 0; };
 // How often a recording led to a right answer, across everyone (v1.4.6). Each answer counts
 // from the first (v1.8.3, was 5+ answers): the rate starts at a neutral RATE_PRIOR and moves
 // towards the real rate as answers come in (RATE_WEIGHT = how many answers that prior is
@@ -497,18 +497,17 @@ const rightRate = (r) => {
 const flaggedByOthers = (r) => {
   const c = shared(r);
   if (!c) return false;
-  const lows = c.avg != null && c.avg <= 2 ? c.raters || 0 : 0;
-  return Math.max(c.flags || 0, lows) / (encountered(c) + DROP_WEIGHT) >= DROP_SHARE;
+  return voters(c) > 0 && badVotes(c) / (voters(c) + 1) >= DROP_SHARE;
 };
 const sharedOff = (r) => {
   if (!shared(r)) return false;
   const rate = rightRate(r);
   return flaggedByOthers(r) || (rate != null && rate < REC_CONFUSING);
 };
-// Everyone's average stars, weighted by the share of people who rated it.
+// Everyone's average stars (v2.4.6: as rated, not weighted by how many heard it).
 const sharedStars = (r) => {
   const c = shared(r);
-  return c && c.raters && c.avg != null ? 3 + (c.avg - 3) * Math.min(1, c.raters / encountered(c)) : null;
+  return c && c.raters && c.avg != null ? c.avg : null;
 };
 // How slow a recording is to start, 0-1 (v1.8.2, shared load times, supabase/14): the share
 // of the people who played it who had to wait. Scales with how many encountered it, not a
@@ -560,7 +559,8 @@ async function loadScores(force = false) {
     const rows = await Sync.recScores();
     scores = Object.fromEntries((rows || []).map((x) => [x.rec, { flags: x.flags, raters: x.raters, avg: x.avg_stars == null ? null : +x.avg_stars, ok: x.right_answers || 0, no: x.wrong_answers || 0,
       plays: x.plays || 0, waits: x.waits || 0, waitPeople: x.wait_people || 0, kb: x.size_kb || 0, playPeople: x.play_people || 0,
-      listenSecs: x.listen_secs || 0, listens: x.listens || 0, skips: x.skips || 0, skipPeople: x.skip_people || 0 }]));
+      listenSecs: x.listen_secs || 0, listens: x.listens || 0, skips: x.skips || 0, skipPeople: x.skip_people || 0,
+      voters: x.voters ?? null, bad: x.bad_votes ?? null }]));
     const ls = (rows || []).reduce((n, x) => n + (x.listen_secs || 0), 0);
     const lc = (rows || []).reduce((n, x) => n + (x.listens || 0), 0);
     listenAll = (ls + LISTEN_PRIOR * LISTEN_WEIGHT) / (lc + LISTEN_WEIGHT);
@@ -733,7 +733,7 @@ const recStars = (r) => {
   if (recPref(r).stars) return recPref(r).stars; // your own rating always wins
   const rate = rightRate(r);
   return (sharedStars(r) ?? 3) + (rate != null ? (rate - 0.6) * 2.5 : 0) // 100% right = +1, 20% = -1
-    - (flagShare(r) + lowShare(r)) * 2 // flagged or rated 1-2 by some of the people who heard it
+    - badShare(r) * 2 // flagged or rated 1-2 by some of the people who rated it
     - skipShare(r) // skipped with "Other recording" by some of the people who heard it (0-1)
     - slowShared(r) * 1.5 // slow to start for the people who played it (0-1.5)
     - (bigRec(r) ? 1 : 0); // big file: slow to download
@@ -818,7 +818,7 @@ const TIPS = {
   autoChoices: 'While a bird is new to you or you are still getting to know it, you pick it from 4. A right pick earns 1 point (naming it yourself earns 2), more for each right answer in a row; a wrong pick costs 1, and 2 right in a row move you on. Then you name it from memory: right, and it’s learnt (🥉 bronze); after a miss the choices come back. Turn this off in Settings → Playback.',
   share: 'Optional. When on, your answers, how long recordings took to start and how long you listened, and the birds you mix up are added (with no name and no email) to totals that help everyone: the best recordings are picked, hard birds come later for new learners, and sound-alikes are kept apart. Flags and star ratings you give always count (also anonymous), as you give them on purpose. You still get the benefit of the totals either way. Your progress itself is always saved with your account.',
   soundClue: "A description of this bird's sound. Words from the birds' names are hidden (…) so it doesn't give the answer away.",
-  sharedOff: 'Enough of the people who heard this recording flagged it or rated it low that it is no longer used (one person alone only moves it to the back). "Use anyway" brings it back for you.',
+  sharedOff: 'Enough of the people who rated this recording flagged it or gave it 1-2 stars that it is no longer used. "Use anyway" brings it back for you.',
   rightRate: 'How often people got this bird right when this recording was the one playing. Recordings people often get right are used first; one most people get wrong (under about 30%, counting every answer and weighing more answers more) is no longer used.',
   sharedStars: 'Average star rating from everyone signed in who rated this recording. Your own rating counts first for you.',
   inUse: 'One of the 2 recordings you study for this bird. Rate or flag recordings to change which ones are used.',
@@ -1901,10 +1901,20 @@ const FLAGS = {
   busy: 'Other sounds in the way',
   quality: 'Bad recording',
   wrong: 'Wrong bird',
+  unspecified: 'No reason given', // skipped the "why" step after 1-2 stars (v2.4.6)
 };
+
+// Stars first, then for 1-2 stars "what's wrong with it?" (v2.4.6, user: rate it before saying why).
+function rateStep(step) {
+  $('starStep').hidden = step !== 1;
+  $('flagStep').hidden = step !== 2;
+  $('rateClose').hidden = step === 2; // "Skip" there instead
+  if (rateTarget) rateTarget.step = step;
+}
 
 function openRate(rec, after) {
   rateTarget = { rec, after };
+  rateStep(1);
   renderStars($('stars'), rec, true);
   $('rateSheet').hidden = false;
   // Everyone's totals are kept for 6 h; here they're fetched again when 10+ minutes old, so a
@@ -1995,20 +2005,20 @@ $('stars').addEventListener('click', (e) => {
   renderStars($('stars'), rateTarget.rec, true);
   if (cur) renderRecInfo();
   if (S.prefs.privacy?.share) refreshRateInfo(8000); // after your rating is saved (3 s) and totalled
-  if (stars <= 2 && recPref(rateTarget.rec).stars) {
-    toast('Rated low: swapped for another recording');
-    closeRate(true);
-  }
+  if (stars <= 2) rateStep(2); // then: why?
+  else { toast(`Thanks: rated ${stars} ★`); closeRate(false); }
 });
 
 $('rateSheet').addEventListener('click', (e) => {
   const f = e.target.closest('[data-flag]');
   if (f && rateTarget) {
     setFlag(recKey(rateTarget.rec), f.dataset.flag);
-    toast(`Flagged (${FLAGS[f.dataset.flag]}): using another recording`);
+    toast(f.dataset.flag === 'unspecified' ? 'Rated low: using another recording' : `Flagged (${FLAGS[f.dataset.flag]}): using another recording`);
     closeRate(true);
   } else if (e.target === $('rateSheet') || e.target === $('rateClose')) {
-    closeRate(false);
+    // Closing at "why?" = no reason given (the low rating already swaps it).
+    if (rateTarget?.step === 2) { setFlag(recKey(rateTarget.rec), 'unspecified'); toast('Rated low: using another recording'); closeRate(true); }
+    else closeRate(false);
   }
 });
 
@@ -3487,7 +3497,7 @@ function backStep() {
   if (shown('celebrate')) return () => $('celebrate').click();
   if (shown('privacySheet')) return () => {}; // must answer it: back does nothing
   if (shown('pwSheet')) return () => $('pwCancel').click();
-  if (shown('rateSheet')) return () => $('rateClose').click();
+  if (shown('rateSheet')) return () => $('rateClose').click(); // at "why?" = no reason given
   if (shown('areaSheet')) return () => closeAreaSheet();
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => $('newsOk').click();

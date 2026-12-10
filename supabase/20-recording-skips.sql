@@ -1,4 +1,5 @@
 -- Saved in the Supabase SQL editor as "20 - Recording skips". Safe to run more than once.
+-- SUPERSEDED by snippet 21 (v2.4.6, adds voters / bad votes): run 21, not this one.
 
 -- App v2.4.5: "Other recording" pressed on a recording before answering is counted on that
 -- recording (progress.data.recs[rec].sk). Testers skip bad recordings far more than they flag them,
