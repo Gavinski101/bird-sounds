@@ -244,7 +244,10 @@ main { max-width: 560px; margin: 0 auto; padding: 0 16px 16px; }
 .rec-line .rec-arrow { flex: none; font: 700 30px/1 system-ui, sans-serif; padding: 2px 12px 6px; border-radius: 10px; background: var(--surface-2); }
 .rec-line .rec-arrow:disabled { background: none; }
 .rec-line .rec-other { flex: none; font-size: 14px; font-weight: 650; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); white-space: nowrap; }
-.rec-line .rec-flag { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); padding: 8px; border-radius: 10px; background: var(--surface-2); }
+.rec-line .rec-flag { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--accent); padding: 8px 10px 8px 8px; border-radius: 10px; background: var(--surface-2); font-size: 14px; font-weight: 650; white-space: nowrap; }
+/* After a miss: blame the recording instead (v2.4.5). */
+.rec-problem { grid-column: 1 / -1; margin: -2px 0 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.rec-problem .link { display: inline; font-size: 14px; font-weight: 650; padding: 2px 4px; }
 .grade-q { grid-column: 1 / -1; margin: 0 0 -2px; text-align: center; color: var(--muted); font-size: 14px; }
 .rec-error { color: var(--bad); font-size: 14px; text-align: center; }
 
@@ -683,7 +686,7 @@ html #card.revealed.info-open .photo { max-height: 300px; }
    are what matter now). */
 html.compact #card.picking .choice:disabled:not(.right):not(.wrong) { display: none; }
 html.compact .rec-line .rec-other { font-size: 13px; padding: 5px 10px; }
-html.compact .rec-line .rec-flag { padding: 5px; }
+html.compact .rec-line .rec-flag { padding: 5px 8px 5px 5px; font-size: 13px; }
 html.compact .rec-line .rec-arrow { font-size: 22px; padding: 0 10px 3px; }
 html.compact #card.picking .hint-area { padding: 6px 8px; margin-top: 4px; }
 html.compact #card.picking .sound-tip { font-size: 12.5px; line-height: 1.35; padding: 5px 8px; margin: 0 0 4px; }

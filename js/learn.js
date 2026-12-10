@@ -248,7 +248,7 @@ function drawCard(state, species, rand, { intros = false } = {}) {
 
 // The working set: met, unmastered birds in the current area, at most ACTIVE_MAX. Birds already
 // answered come first (keep going with what you started), then play order.
-function activeSet(state, inArea) {
+export function activeSet(state, inArea) {
   const learning = state.pool.filter((id) => inArea.has(id) && bird(state, id).intro && !bird(state, id).m);
   if (learning.length <= ACTIVE_MAX) return new Set(learning);
   const tried = (id) => { const b = bird(state, id); return (b.right || 0) + (b.wrong || 0) > 0; };

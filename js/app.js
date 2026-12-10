@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.4';
+const VERSION = '2.4.5';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -475,8 +475,12 @@ let scores = {};
 try { scores = JSON.parse(localStorage.getItem(SCORES_KEY))?.map || {}; } catch { /* none yet */ }
 const shared = (r) => scores[recKey(r)];
 // People who encountered it: played it (load times, v1.7.3+), rated it or flagged it.
-const encountered = (c) => Math.max(c.playPeople || 0, c.waitPeople || 0, c.raters || 0, c.flags || 0, 1);
+const encountered = (c) => Math.max(c.playPeople || 0, c.waitPeople || 0, c.raters || 0, c.flags || 0, c.skipPeople || 0, 1);
 const flagShare = (r) => { const c = shared(r); return c ? Math.min(1, (c.flags || 0) / encountered(c)) : 0; };
+// "Other recording" pressed on it before answering (v2.4.5, data: testers skip recordings far
+// more than they flag them; one pressed it 88 times in 59 answers, nobody but the owner flags):
+// a quiet vote, the share of the people who heard it who skipped it. Counts half a flag.
+const skipShare = (r) => { const c = shared(r); return c ? Math.min(1, (c.skipPeople || 0) / encountered(c)) : 0; };
 const lowShare = (r) => { const c = shared(r); return c && c.avg != null && c.avg <= 2 ? Math.min(1, (c.raters || 0) / encountered(c)) : 0; };
 // How often a recording led to a right answer, across everyone (v1.4.6). Each answer counts
 // from the first (v1.8.3, was 5+ answers): the rate starts at a neutral RATE_PRIOR and moves
@@ -556,7 +560,7 @@ async function loadScores(force = false) {
     const rows = await Sync.recScores();
     scores = Object.fromEntries((rows || []).map((x) => [x.rec, { flags: x.flags, raters: x.raters, avg: x.avg_stars == null ? null : +x.avg_stars, ok: x.right_answers || 0, no: x.wrong_answers || 0,
       plays: x.plays || 0, waits: x.waits || 0, waitPeople: x.wait_people || 0, kb: x.size_kb || 0, playPeople: x.play_people || 0,
-      listenSecs: x.listen_secs || 0, listens: x.listens || 0 }]));
+      listenSecs: x.listen_secs || 0, listens: x.listens || 0, skips: x.skips || 0, skipPeople: x.skip_people || 0 }]));
     const ls = (rows || []).reduce((n, x) => n + (x.listen_secs || 0), 0);
     const lc = (rows || []).reduce((n, x) => n + (x.listens || 0), 0);
     listenAll = (ls + LISTEN_PRIOR * LISTEN_WEIGHT) / (lc + LISTEN_WEIGHT);
@@ -730,6 +734,7 @@ const recStars = (r) => {
   const rate = rightRate(r);
   return (sharedStars(r) ?? 3) + (rate != null ? (rate - 0.6) * 2.5 : 0) // 100% right = +1, 20% = -1
     - (flagShare(r) + lowShare(r)) * 2 // flagged or rated 1-2 by some of the people who heard it
+    - skipShare(r) // skipped with "Other recording" by some of the people who heard it (0-1)
     - slowShared(r) * 1.5 // slow to start for the people who played it (0-1.5)
     - (bigRec(r) ? 1 : 0); // big file: slow to download
 };
@@ -1612,7 +1617,7 @@ function renderCard() {
   } else if (cur.stage === 'compare') {
     a.innerHTML = '<button class="btn wide" data-act="compared">Done listening</button>';
   } else if (cur.stage === 'thought') {
-    a.innerHTML = renderThought();
+    a.innerHTML = renderThought() + recProblemHtml();
   } else if (cur.stage === 'guess' && (cur.pair || cur.hint > 0)) {
     // Choices showing: the choices ARE the answer (v2.2.7, user + review: "Show the bird" here led
     // to self-grading after 4 choices had been shown, two ways to answer one card). Not knowing =
@@ -1625,7 +1630,7 @@ function renderCard() {
   } else if (cur.stage === 'revealed') {
     a.innerHTML = '<p class="grade-q">Did you know it?</p><button class="btn good wide" data-act="got">Knew it</button><button class="btn danger wide" data-act="missed">Didn&rsquo;t know</button>';
   } else {
-    a.innerHTML = '<button class="btn wide" data-act="next">Next bird</button>';
+    a.innerHTML = `<button class="btn wide" data-act="next">Next bird</button>${cur.stage === 'graded' ? recProblemHtml() : ''}`;
   }
   $('skipBtn').hidden = true; // v2.1.4: "Later" sits in the link row under the main button
 }
@@ -1668,7 +1673,19 @@ function makeChoices() {
   return shuffle([sp.id, ...pick]);
 }
 
+// Before an answer counts: a copy of everything it changes, so a miss caused by the recording
+// can be taken back (v2.4.5, tester: "two other birds call in the background ... I'm wrong
+// according to the app but you can't really hear the right bird").
+function snapUndo() {
+  const r = currentRec();
+  const key = r ? recKey(r) : null;
+  cur.undo = { learn: structuredClone(S.learn), streak: { ...S.streak }, rec: key, recEntry: key && S.recs[key] ? structuredClone(S.recs[key]) : null };
+}
+const recProblemHtml = () => (cur.undo?.rec
+  ? `<p class="rec-problem">Hard to hear this bird? <button class="link" data-act="recBusy">Other sounds louder</button> · <button class="link" data-act="recBad">Bad recording</button></p>` : '');
+
 async function grade(correct) {
+  if (!cur.undo) snapUndo();
   flushListen(); // how long they listened before answering
   const hinted = cur.hint > 0;
   const day = new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
@@ -1681,6 +1698,7 @@ async function grade(correct) {
     if (correct) p.ok = (p.ok || 0) + 1; else p.no = (p.no || 0) + 1;
   }
   const record = bumpStreak(correct);
+  if (correct) cur.undo = null; // only a miss can be blamed on the recording
   save();
   if (record && !(S.streak.best % 5)) toast(`🔥 New record: ${S.streak.best} right in a row!`);
   renderTop();
@@ -1711,6 +1729,21 @@ async function onAction(act) {
     showAnswer();
     await grade(false);
     renderCard();
+  } else if (act === 'recBusy' || act === 'recBad') {
+    // The recording was the problem: the miss doesn't count (everything as before the answer),
+    // the recording is flagged (for you at once; for everyone once enough people flag it) and
+    // the bird comes back later with another recording.
+    const u = cur.undo;
+    if (!u?.rec) return;
+    cur.undo = null;
+    S.learn = u.learn;
+    S.streak = u.streak;
+    if (u.recEntry) S.recs[u.rec] = u.recEntry; else delete S.recs[u.rec];
+    L.skip(S.learn, cur.id, species);
+    setFlag(u.rec, act === 'recBusy' ? 'busy' : 'quality'); // saves
+    renderTop();
+    toast('Not counted. That recording won’t play for you again.');
+    newCard();
   } else if (act === 'got') {
     await grade(true);
     newCard();
@@ -1763,6 +1796,7 @@ $('hintArea').addEventListener('click', async (e) => {
   if (!b || cur.stage !== 'guess') return;
   cur.chose = b.dataset.choice;
   const correct = cur.chose === cur.id;
+  snapUndo();
   if (!correct) L.recordMix(S.learn, cur.id, cur.chose);
   cur.stage = 'graded';
   renderCard();
@@ -1825,7 +1859,12 @@ async function stepRec(step, auto = false) {
   const id = cur.id;
   stopAudio();
   // Only before answering, and only on level-1 cards (silver/gold are meant to be harder).
-  if (!auto && cur.stage === 'guess' && cur.level === 1) { L.otherPressed(S.learn, id); save(); }
+  if (!auto && cur.stage === 'guess' && cur.level === 1) {
+    L.otherPressed(S.learn, id);
+    const left = currentRec(); // the recording skipped: a quiet vote against it (v2.4.5)
+    if (left) { const p = (S.recs[recKey(left)] ||= {}); p.sk = (p.sk || 0) + 1; }
+    save();
+  }
   if (!allRecs[id]) { // the full list, the first time: show it's loading straight away (v1.8.5)
     setPlaying($('playBtn'), 'loading');
     $('playBtn').classList.add('spin');
@@ -2762,81 +2801,155 @@ $('resetBtn').addEventListener('click', () => {
 
 // Offline saves the birds in the study set of the current region (not the whole region:
 // that could be ~1,700 files, and xeno-canto asks people not to bulk-download).
+// v2.4.5 (user: download took very long on a slow line and stopped whenever the app closed;
+// data: xeno-canto files are ~24 KB per second of sound, people listen ~8 s, so whole files made
+// ~165 MB for 188 birds): only the part that plays is saved (a Range request, like the downloads
+// ahead), the birds being learnt come first, photos already seen are copied instead of downloaded
+// again, Android keeps going after the app closes (Background Fetch, sw.js), and everywhere else
+// it carries on by itself the next time the app opens. Once asked for, it also keeps new birds
+// saved (DL_WANTED) until "Delete downloads".
+const DL_WANTED = 'bird-sounds-dl-wanted';
+const PHOTO_CACHE = 'bird-sounds-photos'; // photos kept as they were seen (sw.js PHOTOS)
+const dlWanted = () => { try { return localStorage.getItem(DL_WANTED) === '1'; } catch { return false; } };
+
 function offlineBirds() {
-  const pool = new Set(S.learn.pool);
-  return species.filter((sp) => pool.has(sp.id));
+  const inArea = new Set(species.map((sp) => sp.id));
+  const active = L.activeSet(S.learn, inArea); // the birds being learnt now
+  const ids = [...active, ...S.learn.pool.filter((id) => !active.has(id))];
+  return [...new Set(ids)].filter((id) => inArea.has(id) && byId[id]).map((id) => byId[id]);
 }
 
 function offlineItems() {
   const items = [];
   for (const sp of offlineBirds()) {
-    for (const r of activeRecs(sp.id)) items.push({ url: r.file, audio: true, secs: r.secs });
+    for (const r of activeRecs(sp.id)) {
+      const total = (shared(r)?.kb || 0) * 1024 || fileSizes.get(r.file) || 0;
+      const part = partBytes(r, total);
+      items.push({ url: r.file, audio: true, secs: r.secs, part: part < Infinity ? part : 0 });
+    }
     if (sp.photo) items.push({ url: sp.photo.url, audio: false }, { url: thumbUrl(sp), audio: false, thumb: true });
   }
   return items;
 }
 
-// Rough size: MP3s are ~25 KB per second of sound, photos ~60 KB.
-const offlineMB = (items) => Math.max(1, Math.round(items.reduce((t, i) => t + (i.audio ? (i.secs || 20) * 25 : i.thumb ? 15 : 60), 0) / 1024));
+// Rough size: ~24 KB per second of sound (measured on xeno-canto files), only the part that
+// plays; photos ~60 KB, thumbnails ~15 KB.
+const itemKB = (i) => (i.audio ? Math.min(i.part ? i.part / 1024 : Infinity, (i.secs || 20) * 24) : i.thumb ? 15 : 60);
+const offlineMB = (items) => Math.max(1, Math.round(items.reduce((t, i) => t + itemKB(i), 0) / 1024));
+
+const rangeFor = (it) => (it.part ? { Range: `bytes=0-${it.part - 1}` } : {});
+// A saved copy counts when it is whole, or when only the playing part was wanted anyway.
+const savedEnough = (hit, it) => !!hit && (!hit.headers.get('x-part') || !!it.part);
+
+// Items not saved yet; photos already seen are copied over without downloading.
+async function missingItems(items) {
+  const cache = await caches.open(MEDIA_CACHE);
+  const seen = await caches.open(PHOTO_CACHE);
+  const out = [];
+  for (const it of items) {
+    if (savedEnough(await cache.match(it.url), it)) continue;
+    if (!it.audio) {
+      const hit = await seen.match(it.url);
+      if (hit) { await cache.put(it.url, hit); continue; }
+    }
+    out.push(it);
+  }
+  return out;
+}
+
+async function saveFetched(cache, url, res, it) {
+  const blob = await res.blob();
+  // 206 = only the part asked for; a blob shorter than that means the file ended (whole).
+  const partial = res.status === 206 && !(it.part && blob.size < it.part);
+  const headers = { 'content-type': res.headers.get('content-type') || blob.type || 'audio/mpeg', 'content-length': String(blob.size) };
+  if (partial) headers['x-part'] = '1';
+  await cache.put(url, new Response(blob, { headers }));
+}
+
+let downloading = false;
+async function runDownload(quiet = false) {
+  if (downloading || !navigator.onLine) return;
+  downloading = true;
+  try { localStorage.setItem(DL_WANTED, '1'); } catch { /* fine */ }
+  try {
+    const missing = await missingItems(offlineItems());
+    if (!missing.length) { if (!quiet) toast('All saved for offline use'); return; }
+    // Android / desktop Chrome: the browser downloads in the background, also after the app closes.
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg?.backgroundFetch) {
+      try {
+        if ((await reg.backgroundFetch.getIds()).length) { if (!quiet) toast('Already saving in the background'); return; }
+        await reg.backgroundFetch.fetch(`offline-${Date.now()}`, missing.map((it) => new Request(it.url, { mode: 'cors', headers: rangeFor(it) })), {
+          title: `Bird Sounds: saving ${missing.length} sounds and photos for offline`,
+          icons: [{ src: 'icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' }],
+        });
+        if (!quiet) toast('Saving in the background: you can close the app');
+        updateOfflineInfo();
+        return;
+      } catch (e) { console.warn('background fetch', e); } // fall back to saving here
+    }
+    if (!quiet) { $('dlBtn').disabled = true; $('dlProgress').hidden = false; }
+    const cache = await caches.open(MEDIA_CACHE);
+    let failed = 0;
+    for (let i = 0; i < missing.length; i++) {
+      const it = missing[i];
+      $('dlFill').style.width = `${((i + 1) / missing.length) * 100}%`;
+      await quietTurn(); // never slow down the sound you're waiting for
+      try {
+        // CORS for photos too (iNat's bucket allows it): an opaque copy counts as ~7 MB of quota.
+        const res = await fetch(it.url, { mode: 'cors', headers: rangeFor(it) });
+        if (!res.ok) throw new Error(res.status);
+        await saveFetched(cache, it.url, res, it);
+      } catch { failed++; }
+      if (!navigator.onLine) break;
+      await new Promise((r) => setTimeout(r, 100)); // one at a time, a short pause: easy on xeno-canto
+    }
+    if (!quiet) toast(failed ? `Done, but ${failed} files failed. Tap Download again to retry.` : 'All saved for offline use');
+  } catch {
+    if (!quiet) toast("Couldn't save files on this device");
+  } finally {
+    downloading = false;
+    $('dlBtn').disabled = false;
+    $('dlProgress').hidden = true;
+    updateOfflineInfo();
+  }
+}
 
 async function updateOfflineInfo() {
   try {
     const cache = await caches.open(MEDIA_CACHE);
-    const have = new Set((await cache.keys()).map((k) => k.url));
     const items = offlineItems();
-    const got = items.filter((i) => have.has(new URL(i.url, location.href).href)).length;
+    let got = 0;
+    for (const it of items) if (savedEnough(await cache.match(it.url), it)) got++;
     let size = '';
     if (navigator.storage?.estimate) {
       const est = await navigator.storage.estimate();
       if (est.usage) size = ` · about ${Math.round(est.usage / 1e6)} MB used`;
     }
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const bg = reg?.backgroundFetch ? (await reg.backgroundFetch.getIds()).length > 0 : false;
     $('offlineInfo').textContent = got
-      ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.${got < items.length ? ' Tap Download to save the rest.' : ''}`
-      : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). Download again when new birds are added.`;
+      ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.`
+        + (got >= items.length ? ' New birds are saved as they are added.'
+          : bg ? ' Saving the rest in the background: you can close the app.'
+          : dlWanted() ? ' The rest saves by itself while the app is open.' : ' Tap Download to save the rest.')
+      : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). New birds are then saved as they are added.`;
   } catch {
     $('offlineInfo').textContent = "Offline saving isn't available in this browser.";
   }
 }
 
-let downloading = false;
-$('dlBtn').addEventListener('click', async () => {
-  if (downloading) return;
-  downloading = true;
-  $('dlBtn').disabled = true;
-  $('dlProgress').hidden = false;
-  let failed = 0;
-  try {
-    const cache = await caches.open(MEDIA_CACHE);
-    const items = offlineItems();
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      $('dlFill').style.width = `${((i + 1) / items.length) * 100}%`;
-      const have = await cache.match(it.url);
-      if (have && !have.headers.get('x-part')) continue; // saved whole already (a saved part gets the whole file)
-      try {
-        // CORS for photos too (iNat's bucket allows it): an opaque no-cors copy counts as ~7 MB
-        // of storage quota each in Chrome.
-        const res = await fetch(it.url, { mode: 'cors' });
-        if (!res.ok) throw new Error(res.status);
-        await cache.put(it.url, res);
-      } catch { failed++; }
-      // One file at a time with a short pause, to go easy on xeno-canto's server.
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    toast(failed ? `Done, but ${failed} files failed. Tap Download again to retry.` : 'All saved for offline use');
-  } catch {
-    toast("Couldn't save files on this device");
-  }
-  downloading = false;
-  $('dlBtn').disabled = false;
-  $('dlProgress').hidden = true;
-  updateOfflineInfo();
-});
+$('dlBtn').addEventListener('click', () => runDownload(false));
+// Carry on by itself (only once asked for): on start, and when coming back to the app.
+const resumeDownload = () => { if (dlWanted() && document.visibilityState === 'visible') setTimeout(() => runDownload(true), 8000); };
+document.addEventListener('visibilitychange', resumeDownload);
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'offline-saved') updateOfflineInfo(); });
 
 $('dlDelete').addEventListener('click', async () => {
   if (!confirm('Delete the offline sounds and photos from this device?')) return;
   await caches.delete(MEDIA_CACHE);
-  await caches.delete('bird-sounds-photos'); // photos kept as they were seen (sw.js PHOTOS)
+  await caches.delete(PHOTO_CACHE);
+  try { localStorage.removeItem(DL_WANTED); } catch { /* fine */ } // stop saving new birds
   toast('Downloads deleted');
   updateOfflineInfo();
 });
@@ -3456,6 +3569,7 @@ async function start() {
     Sync.refreshProfile().then(renderAvatar).catch(() => {});
     if (await updateOwner()) { applyArea(); renderTop(); }
     checkFeedback(true);
+    resumeDownload();
   } catch (e) {
     $('topSub').textContent = "Couldn't load the bird data. Check your connection and reload.";
     console.error(e);

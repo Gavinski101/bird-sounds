@@ -1,4 +1,5 @@
 -- Saved in the Supabase SQL editor as "18 - Flags and ratings from everyone". Safe to run more than once.
+-- SUPERSEDED by snippet 20 (v2.4.5, adds recording skips): run 20, not this one.
 
 -- App v2.0.5 (privacy version 5): flags and star ratings are given on purpose, so they count in
 -- the shared recording scores for everyone signed in who saved the v5 privacy choices, also when
