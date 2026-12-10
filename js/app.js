@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.4.8';
+const VERSION = '2.4.9';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -627,7 +627,7 @@ function isOff(r) {
 let clips = {};
 const withClip = (r) => {
   const c = r && r.xc != null && !r.clip && clips[r.xc];
-  return c ? { ...r, file: `clips/${r.xc}.m4a`, orig: r.file, secs: c.s, clip: true, t: undefined } : r;
+  return c ? { ...r, file: `clips/${r.xc}.m4a`, orig: r.file, origSecs: r.secs, secs: c.s, clip: true, t: undefined } : r;
 };
 
 const allRecs = {}; // bird id -> recordings from data/recs, once loaded
@@ -1006,6 +1006,7 @@ let audioSecs = 0; // stored length of the playing clip, used until the browser 
 let clipEnd = null; // a long recording plays its first clipEnd s (playLimit); null = all of it
 let playFile = null; // the file being played
 let playPart = false; // only its first part is saved: the rest streams (v2.0.2)
+let playingRest = false; // our short copy ended and play was pressed: the original's rest streams (v2.4.9)
 let audioOwner = null;
 let blobUrl = null;
 
@@ -1033,6 +1034,17 @@ async function playRec(r, button) {
   if (audioKey === key && audioOwner === button && button.classList.contains('loading')) return;
   if (audioKey === key && audioOwner === button) {
     if (!audio.paused) { playTimed = null; return audio.pause(); }
+    // Our 12 s copy has ended: play on in the ORIGINAL from where the copy stopped, streamed from
+    // xeno-canto (v2.4.9, user: keep "play again for the rest" as it was before the copies).
+    if (r.clip && r.orig && audio.ended && !playingRest && (r.origSecs || 0) > (r.secs || 0) + 1 && navigator.onLine) {
+      playingRest = true;
+      const t = r.secs;
+      playFile = r.orig;
+      audioSecs = r.origSecs;
+      audio.src = r.orig;
+      audio.addEventListener('loadedmetadata', () => { audio.currentTime = t; }, { once: true });
+      return audio.play().catch(() => {});
+    }
     if (audio.ended) audio.currentTime = 0;
     if (clipEnd && audio.currentTime >= clipEnd - 0.5) { // after the first part: play on
       clipEnd = null;
@@ -1051,6 +1063,7 @@ async function playRec(r, button) {
   audioOwner = button;
   playFile = r.file;
   playPart = false;
+  playingRest = false;
   const clip = clipOf(r);
   clipEnd = clip && !r.t ? clip[1] : null;
   audioSecs = clip ? clip[1] - clip[0] : r.secs || 0;
