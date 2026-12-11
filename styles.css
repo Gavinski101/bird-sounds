@@ -123,9 +123,19 @@ html.compact .install-btn svg { width: 34px; height: 34px; padding: 6px; box-siz
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar svg { width: 22px; height: 22px; fill: currentColor; }
 .avatar.signed-out { border-color: var(--line); background: var(--surface-2); color: var(--muted); }
-.news { padding-left: 0; list-style: none; margin: 8px 0 14px; }
-.news li { padding: 10px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
-.news li:last-child { border-bottom: 0; }
+/* What's new: one feature per screen (v2.5.4) */
+.news-head { margin: 0; text-align: center; font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.news-item { text-align: center; padding: 10px 4px 4px; min-height: 150px; }
+.news-emoji { font-size: 44px; line-height: 1.2; margin-bottom: 6px; color: var(--accent); }
+.news-emoji svg { width: 48px; height: 53px; }
+.news-item h2 { margin: 0 0 6px; font-size: 20px; }
+.news-item p { margin: 0; line-height: 1.45; }
+.news-dots { display: flex; justify-content: center; gap: 7px; margin: 12px 0 14px; min-height: 8px; }
+.news-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.news-dots span.on { background: var(--accent); }
+.news-nav { display: flex; gap: 10px; }
+.news-nav .btn { flex: 1; }
+.news-nav .btn[hidden] { display: none; }
 .consent { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; text-align: left; }
 .consent input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
 .consent > span > span { display: block; margin-top: 2px; }

@@ -253,9 +253,17 @@
   <!-- What's new: once after an update, appealing changes only (app.js WHATS_NEW) -->
   <div class="sheet-bg" id="newsSheet" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
-      <h2 id="newsTitle">What's new</h2>
-      <ul class="news" id="newsList"></ul>
-      <button class="btn block" id="newsOk">Nice, carry on</button>
+      <p class="news-head" id="newsTitle">What's new</p>
+      <div class="news-item">
+        <div class="news-emoji" id="newsEmoji" aria-hidden="true"></div>
+        <h2 id="newsItemTitle"></h2>
+        <p id="newsText"></p>
+      </div>
+      <div class="news-dots" id="newsDots" aria-hidden="true"></div>
+      <div class="news-nav">
+        <button class="btn ghost" id="newsSkip">Skip</button>
+        <button class="btn" id="newsOk">Next</button>
+      </div>
     </div>
   </div>
 

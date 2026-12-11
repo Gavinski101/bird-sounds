@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.3';
+const VERSION = '2.5.4';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -3175,6 +3175,14 @@ const WHATS_NEW = [
   { v: '1.6.4', items: ['🎨 Choose your background and shade of green in Settings → Colours.'] },
   { v: '1.6.9', items: ['🌿 Each bird\'s usual habitats show on its cards, and the 4 choices are birds from the same habitats: the ones you\'d really mix it up with outside.'] },
   { v: '2.1.7', items: ['🗣️ Bird names in Afrikaans, isiZulu, German, Dutch or French (Settings → Bird names). English names show the other common name in brackets, like Dark-capped (Common) Bulbul, so they match Merlin either way.'] },
+  // v2.5.4 (user): one feature per screen, so each item = { e: emoji, t: short title, d: one line }.
+  { v: '2.5.4', items: [
+    { e: '⚡', t: 'Faster sounds', d: 'Sounds start much faster and use far less data.' },
+    { e: 'flag', t: 'Bad recording?', d: 'Rate it: low-rated ones get replaced for everyone, and your miss won’t count.' },
+    { e: '📥', t: 'Download for offline improved', d: '' },
+    { e: '📲', t: 'Install the app', d: 'Tap Install at the top to get its own icon on your home screen.' },
+    { e: '💬', t: 'Feedback', d: 'Send us ideas or problems from Settings.' },
+  ] },
 ];
 const verNum = (v) => v.split('.').reduce((n, x) => n * 1000 + (+x || 0), 0);
 
@@ -3192,15 +3200,38 @@ function maybeShowNews() {
     if (S.prefs.seenNews !== VERSION) { S.prefs.seenNews = VERSION; save(); }
     return;
   }
-  $('newsList').innerHTML = items.slice(-6).reverse().map((t) => `<li>${esc(t)}</li>`).join('');
+  // Newest release first, its items in the order written; older text-only items still work.
+  const byVer = WHATS_NEW.filter((n) => verNum(n.v) > seen && verNum(n.v) <= verNum(VERSION)).reverse();
+  newsItems = byVer.flatMap((n) => n.items).slice(0, 6).map((x) => (typeof x === 'string' ? { e: '', t: '', d: x } : x));
+  showNewsItem(0);
   $('newsSheet').hidden = false;
 }
 
-$('newsOk').addEventListener('click', () => {
+// One feature per screen (v2.5.4, user: like other apps): Next steps through, Skip closes.
+let newsItems = [];
+let newsAt = 0;
+function showNewsItem(i) {
+  newsAt = i;
+  const n = newsItems[i];
+  if (n.e === 'flag') $('newsEmoji').innerHTML = FLAG_SVG; // the app's green flag, not the emoji
+  else $('newsEmoji').textContent = n.e;
+  $('newsEmoji').hidden = !n.e;
+  $('newsItemTitle').textContent = n.t;
+  $('newsItemTitle').hidden = !n.t;
+  $('newsText').textContent = n.d;
+  $('newsText').hidden = !n.d;
+  $('newsDots').innerHTML = newsItems.length > 1 ? newsItems.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('') : '';
+  const last = i >= newsItems.length - 1;
+  $('newsOk').textContent = last ? 'Done' : 'Next';
+  $('newsSkip').hidden = last;
+}
+function closeNews() {
   $('newsSheet').hidden = true;
   S.prefs.seenNews = VERSION;
   save();
-});
+}
+$('newsOk').addEventListener('click', () => (newsAt < newsItems.length - 1 ? showNewsItem(newsAt + 1) : closeNews()));
+$('newsSkip').addEventListener('click', closeNews);
 
 // ---------- your data: choices ----------
 // Signed-in users choose what happens with their data; prefs.privacy = { v, at, share } (synced).
@@ -3649,7 +3680,7 @@ function backStep() {
   if (shown('rateSheet')) return () => $('rateClose').click(); // at "why?" = no reason given
   if (shown('areaSheet')) return () => closeAreaSheet();
   if (shown('birdSheet')) return () => $('birdClose').click();
-  if (shown('newsSheet')) return () => $('newsOk').click();
+  if (shown('newsSheet')) return () => closeNews();
   if (shown('installSheet')) return () => $('installOk').click();
   if (shown('dlAskSheet')) return () => $('dlAskLater').click();
   if (shown('survey') && surveyStep > 1) return () => { surveyStep--; renderSurveyStep(); };
