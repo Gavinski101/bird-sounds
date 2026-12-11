@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.7 (2026-12-11)
+- Fix: on short windows and small phones the answer buttons' panel stuck out past the sides of the card.
+
 ## 2.5.6 (2026-12-11)
 - "What's new": a cross at the top right closes it, like Skip.
 
