@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.5';
+const VERSION = '2.5.6';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -3256,6 +3256,7 @@ function closeNews() {
 }
 $('newsOk').addEventListener('click', () => (newsAt < newsItems.length - 1 ? showNewsItem(newsAt + 1) : closeNews()));
 $('newsSkip').addEventListener('click', closeNews);
+$('newsX').addEventListener('click', closeNews);
 // Swipe left = next, right = back (mouse drags too). Mostly sideways and 50 px or more, so a
 // tap or a scroll isn't taken as a swipe.
 let newsSwipe = null;
