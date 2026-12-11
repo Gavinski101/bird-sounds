@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.5 (2026-12-11)
+- "What's new": swipe left or right between screens; the popup sits in the middle of the screen.
+- The card's sound waits until a start-up popup is closed instead of playing behind it.
+
 ## 2.5.4 (2026-12-11)
 - "What's new" shows one feature per screen, with Next and Skip. This time: faster sounds, rating bad recordings, better offline download, Install button, feedback.
 

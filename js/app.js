@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.4';
+const VERSION = '2.5.5';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -1337,11 +1337,29 @@ async function newCard() {
   const photo = byId[cur.id]?.photo?.url;
   if (photo) new Image().src = photo; // fetch the answer photo while the sound plays
   prefetchSoon();
-  if (!S.prefs.autoplay) return;
+  autoPlayCard();
+}
+
+// A start-up popup (What's new, data choices, offline question) holds the card's sound back
+// until it is closed, so the sound isn't missed or talked over by reading.
+function popupOpen() { return ['newsSheet', 'privacySheet', 'dlAskSheet'].some((id) => !$(id).hidden); }
+let autoplayHeld = false;
+function autoPlayCard() {
+  if (!S.prefs.autoplay || !cur) return;
+  if (popupOpen()) { autoplayHeld = true; return; }
+  autoplayHeld = false;
   if (cur.stage === 'compare') {
     const first = $('hintArea').querySelector('[data-cplay]');
     if (first) playRec(activeRecs(first.dataset.cplay)[0], first);
-  } else playRec(currentRec(), $('playBtn'));
+  } else if (currentRec()) playRec(currentRec(), $('playBtn'));
+}
+function holdAutoplay() {
+  if (!S.prefs.autoplay || !cur) return;
+  stopAudio();
+  autoplayHeld = true;
+}
+function releaseAutoplay() {
+  if (autoplayHeld && !popupOpen()) autoPlayCard();
 }
 
 // Save one recording on the device (Cache API) so it plays at once. Resolves true once it is
@@ -3098,9 +3116,10 @@ async function maybeAskOffline() {
   if (!$('privacySheet').hidden || !$('newsSheet').hidden) return; // opened while checking
   $('dlAskText').textContent = `Your birds were saved for offline use before, but they're not on this phone. Save them now? About ${offlineMB(items)} MB, best on Wi-Fi.`;
   $('dlAskSheet').hidden = false;
+  holdAutoplay();
 }
-$('dlAskSave').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); runDownload(false); });
-$('dlAskLater').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); updateOfflineInfo(); });
+$('dlAskSave').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); runDownload(false); releaseAutoplay(); });
+$('dlAskLater').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); updateOfflineInfo(); releaseAutoplay(); });
 
 // Right after the first-open questions: the first ~20 birds' sounds and photos (~5 MB, the app's
 // short copies), so the first cards play at once. Data Saver on = only what the card needs.
@@ -3205,12 +3224,16 @@ function maybeShowNews() {
   newsItems = byVer.flatMap((n) => n.items).slice(0, 6).map((x) => (typeof x === 'string' ? { e: '', t: '', d: x } : x));
   showNewsItem(0);
   $('newsSheet').hidden = false;
+  holdAutoplay();
 }
 
 // One feature per screen (v2.5.4, user: like other apps): Next steps through, Skip closes.
 let newsItems = [];
 let newsAt = 0;
 function showNewsItem(i) {
+  const box = document.querySelector('#newsSheet .news-item');
+  box.classList.remove('from-right', 'from-left');
+  if (i !== newsAt) { void box.offsetWidth; box.classList.add(i > newsAt ? 'from-right' : 'from-left'); }
   newsAt = i;
   const n = newsItems[i];
   if (n.e === 'flag') $('newsEmoji').innerHTML = FLAG_SVG; // the app's green flag, not the emoji
@@ -3229,9 +3252,24 @@ function closeNews() {
   $('newsSheet').hidden = true;
   S.prefs.seenNews = VERSION;
   save();
+  releaseAutoplay();
 }
 $('newsOk').addEventListener('click', () => (newsAt < newsItems.length - 1 ? showNewsItem(newsAt + 1) : closeNews()));
 $('newsSkip').addEventListener('click', closeNews);
+// Swipe left = next, right = back (mouse drags too). Mostly sideways and 50 px or more, so a
+// tap or a scroll isn't taken as a swipe.
+let newsSwipe = null;
+const newsPanel = document.querySelector('#newsSheet .sheet');
+newsPanel.addEventListener('pointerdown', (e) => { newsSwipe = { x: e.clientX, y: e.clientY }; });
+newsPanel.addEventListener('pointercancel', () => { newsSwipe = null; });
+newsPanel.addEventListener('pointerup', (e) => {
+  if (!newsSwipe) return;
+  const dx = e.clientX - newsSwipe.x, dy = e.clientY - newsSwipe.y;
+  newsSwipe = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (dx < 0 && newsAt < newsItems.length - 1) showNewsItem(newsAt + 1);
+  else if (dx > 0 && newsAt > 0) showNewsItem(newsAt - 1);
+});
 
 // ---------- your data: choices ----------
 // Signed-in users choose what happens with their data; prefs.privacy = { v, at, share } (synced).
@@ -3260,6 +3298,7 @@ function checkPrivacy() {
   const p = S.prefs.privacy;
   $('privacyShare').checked = p && p.v >= SHARE_KEPT_FROM ? !!p.share : true; // ticked unless they said no since v4
   $('privacySheet').hidden = false;
+  holdAutoplay();
 }
 
 $('privacyAgree').addEventListener('click', () => {
@@ -3267,6 +3306,7 @@ $('privacyAgree').addEventListener('click', () => {
   $('privacySheet').hidden = true;
   if ($('view-settings').classList.contains('active')) renderAccount();
   maybeShowNews();
+  releaseAutoplay();
 });
 $('privacyDecline').addEventListener('click', async () => {
   $('privacySheet').hidden = true;
