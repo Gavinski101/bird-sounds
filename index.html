@@ -154,6 +154,7 @@
           <button class="btn" id="dlBtn">Download for offline</button>
           <button class="btn ghost" id="dlDelete">Delete downloads</button>
         </div>
+        <label class="row" style="margin-top:10px"><input type="checkbox" id="dlMobile"> Also download on mobile data</label>
       </div>
       <div class="panel" id="codePanel">
         <h2>Move progress without an account</h2>
@@ -264,6 +265,16 @@
       <ol class="install-steps" id="installSteps"></ol>
       <p class="muted small">It then opens from its own icon on your home screen, full screen, like any other app. Your progress comes along.</p>
       <button class="btn block" id="installOk">Got it</button>
+    </div>
+  </div>
+
+  <!-- New or cleared phone of someone who saved their birds for offline before (app.js maybeAskOffline) -->
+  <div class="sheet-bg" id="dlAskSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlAskTitle">
+      <h2 id="dlAskTitle">Offline sounds missing</h2>
+      <p id="dlAskText"></p>
+      <button class="btn block" id="dlAskSave">Save now</button>
+      <button class="btn block ghost" id="dlAskLater">Not now</button>
     </div>
   </div>
 

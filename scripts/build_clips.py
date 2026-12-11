@@ -72,8 +72,15 @@ def shared_scores():
     key = re.search(r"SUPABASE_KEY = '([^']+)'", cfg).group(1)
     req = urllib.request.Request(f'{url}/rest/v1/rpc/rec_scores', data=b'{}', method='POST',
                                  headers={'apikey': key, 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return {x['rec']: x for x in json.load(r)}
+    for attempt in range(5):  # Supabase sometimes answers 500 once; a retry a minute later works
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return {x['rec']: x for x in json.load(r)}
+        except Exception as e:
+            if attempt == 4:
+                raise
+            log(f'shared scores failed ({e}), retrying in 60 s')
+            time.sleep(60)
 
 
 def bad(score):
@@ -119,7 +126,8 @@ def fetch(r, delay):
 def encode(src, dst, args):
     dst.parent.mkdir(parents=True, exist_ok=True)
     fade = CLIP_SECS - 0.4
-    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-t', str(CLIP_SECS), '-ac', '1',
+    # -vn / -map: some originals carry a cover picture, which ffmpeg otherwise treats as video
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-map', '0:a:0', '-vn', '-t', str(CLIP_SECS), '-ac', '1',
            '-af', f'afade=t=out:st={fade}:d=0.4', *args, '-map_metadata', '-1', str(dst)]
     subprocess.run(cmd, check=True)
     return dst.stat().st_size
@@ -189,8 +197,12 @@ def main():
             src = ORIG / f"{r['xc']}.mp3"
             dst = CLIPS / f"{r['xc']}.m4a"
             if src.exists() and not dst.exists():
-                encode(src, dst, CLIP_ARGS)
-                made += 1
+                try:
+                    encode(src, dst, CLIP_ARGS)
+                    made += 1
+                except subprocess.CalledProcessError:  # that recording keeps streaming from xeno-canto
+                    dst.unlink(missing_ok=True)
+                    log(f'  could not encode XC{r["xc"]}: left out')
         manifest = {}
         secs = {str(r['xc']): r['secs'] for rs in json.loads((ROOT / 'data' / 'calls.json').read_text(encoding='utf-8')).values() for r in rs if r.get('xc')}
         for f in sorted(CLIPS.glob('*.m4a')):
@@ -213,7 +225,7 @@ def main():
                 path, new = fetch(r, a.delay)
             except RuntimeError as e:
                 log(f'STOPPED: {e}')
-                return 1
+                return 3  # refused: anything restarting this script must not try again
             except Exception as e:  # network hiccup: note it, carry on (retried next run)
                 log(f'  failed XC{r["xc"]} {names.get(bird, bird)}: {e}')
                 time.sleep(a.delay)

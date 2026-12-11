@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.0';
+const VERSION = '2.5.1';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -2861,6 +2861,21 @@ $('resetBtn').addEventListener('click', () => {
 const DL_WANTED = 'bird-sounds-dl-wanted';
 const PHOTO_CACHE = 'bird-sounds-photos'; // photos kept as they were seen (sw.js PHOTOS)
 const dlWanted = () => { try { return localStorage.getItem(DL_WANTED) === '1'; } catch { return false; } };
+// v2.5.1: offline is also remembered with the account (S.prefs.offline), so a new or cleared
+// phone can ask once whether to save the birds again (never downloads by itself there).
+const DL_ASKED = 'bird-sounds-dl-asked';
+const DL_MOBILE = 'bird-sounds-dl-mobile'; // "Also download on mobile data" (per device)
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* fine */ } };
+const PHONE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+// true = Wi-Fi / cable, false = mobile data, null = the browser doesn't say (iPhone, Firefox).
+function onWifi() {
+  const t = navigator.connection?.type;
+  if (t) return t === 'wifi' || t === 'ethernet';
+  return PHONE ? null : true; // computers: treated as Wi-Fi
+}
+// Downloads the user didn't just ask for (carrying on, new birds) wait for Wi-Fi unless ticked.
+const autoDlOk = () => lsGet(DL_MOBILE) === '1' || onWifi() === true;
 
 function offlineBirds() {
   const inArea = new Set(species.map((sp) => sp.id));
@@ -2869,13 +2884,13 @@ function offlineBirds() {
   return [...new Set(ids)].filter((id) => inArea.has(id) && byId[id]).map((id) => byId[id]);
 }
 
-function offlineItems() {
+function offlineItems(birds = offlineBirds()) {
   const items = [];
-  for (const sp of offlineBirds()) {
+  for (const sp of birds) {
     for (const r of activeRecs(sp.id)) {
       const total = (shared(r)?.kb || 0) * 1024 || fileSizes.get(r.file) || 0;
       const part = partBytes(r, total);
-      items.push({ url: r.file, audio: true, secs: r.secs, part: part < Infinity ? part : 0 });
+      items.push({ url: r.file, audio: true, secs: r.secs, clip: !!r.clip, part: part < Infinity ? part : 0 });
     }
     if (sp.photo) items.push({ url: sp.photo.url, audio: false }, { url: thumbUrl(sp), audio: false, thumb: true });
   }
@@ -2883,8 +2898,8 @@ function offlineItems() {
 }
 
 // Rough size: ~24 KB per second of sound (measured on xeno-canto files), only the part that
-// plays; photos ~60 KB, thumbnails ~15 KB.
-const itemKB = (i) => (i.audio ? Math.min(i.part ? i.part / 1024 : Infinity, (i.secs || 20) * 24) : i.thumb ? 15 : 60);
+// plays; the app's own short copies ~6 KB per second (48 kbps); photos ~60 KB, thumbnails ~15 KB.
+const itemKB = (i) => (i.audio ? Math.min(i.part ? i.part / 1024 : Infinity, (i.secs || 20) * (i.clip ? 6 : 24)) : i.thumb ? 15 : 60);
 const offlineMB = (items) => Math.max(1, Math.round(items.reduce((t, i) => t + itemKB(i), 0) / 1024));
 
 const rangeFor = (it) => (it.part ? { Range: `bytes=0-${it.part - 1}` } : {});
@@ -2916,11 +2931,39 @@ async function saveFetched(cache, url, res, it) {
   await cache.put(url, new Response(blob, { headers }));
 }
 
+// One file at a time with a short pause, never while a sound is loading. Returns the failures.
+async function saveItems(list, progress) {
+  const cache = await caches.open(MEDIA_CACHE);
+  let failed = 0;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    progress?.((i + 1) / list.length);
+    await quietTurn(); // never slow down the sound you're waiting for
+    try {
+      // CORS for photos too (iNat's bucket allows it): an opaque copy counts as ~7 MB of quota.
+      const res = await fetch(it.url, { mode: 'cors', headers: rangeFor(it) });
+      if (!res.ok) throw new Error(res.status);
+      await saveFetched(cache, it.url, res, it);
+    } catch { failed++; }
+    if (!navigator.onLine) break;
+    await new Promise((r) => setTimeout(r, 100)); // easy on the servers
+  }
+  return failed;
+}
+
+// Asks the browser not to clear the saved files when the phone runs low on space.
+const keepStorage = () => navigator.storage?.persist?.().catch(() => false);
+
 let downloading = false;
 async function runDownload(quiet = false) {
   if (downloading || !navigator.onLine) return;
+  if (quiet && !autoDlOk()) { updateOfflineInfo(); return; } // waiting for Wi-Fi
   downloading = true;
-  try { localStorage.setItem(DL_WANTED, '1'); } catch { /* fine */ }
+  lsSet(DL_WANTED, '1');
+  if (!quiet) {
+    keepStorage();
+    if (!S.prefs.offline) { S.prefs.offline = true; save(); } // remembered with the account
+  }
   try {
     const missing = await missingItems(offlineItems());
     if (!missing.length) { if (!quiet) toast('All saved for offline use'); return; }
@@ -2939,21 +2982,7 @@ async function runDownload(quiet = false) {
       } catch (e) { console.warn('background fetch', e); } // fall back to saving here
     }
     if (!quiet) { $('dlBtn').disabled = true; $('dlProgress').hidden = false; }
-    const cache = await caches.open(MEDIA_CACHE);
-    let failed = 0;
-    for (let i = 0; i < missing.length; i++) {
-      const it = missing[i];
-      $('dlFill').style.width = `${((i + 1) / missing.length) * 100}%`;
-      await quietTurn(); // never slow down the sound you're waiting for
-      try {
-        // CORS for photos too (iNat's bucket allows it): an opaque copy counts as ~7 MB of quota.
-        const res = await fetch(it.url, { mode: 'cors', headers: rangeFor(it) });
-        if (!res.ok) throw new Error(res.status);
-        await saveFetched(cache, it.url, res, it);
-      } catch { failed++; }
-      if (!navigator.onLine) break;
-      await new Promise((r) => setTimeout(r, 100)); // one at a time, a short pause: easy on xeno-canto
-    }
+    const failed = await saveItems(missing, (f) => { $('dlFill').style.width = `${f * 100}%`; });
     if (!quiet) toast(failed ? `Done, but ${failed} files failed. Tap Download again to retry.` : 'All saved for offline use');
   } catch {
     if (!quiet) toast("Couldn't save files on this device");
@@ -2978,12 +3007,19 @@ async function updateOfflineInfo() {
     }
     const reg = await navigator.serviceWorker?.getRegistration();
     const bg = reg?.backgroundFetch ? (await reg.backgroundFetch.getIds()).length > 0 : false;
-    $('offlineInfo').textContent = got
-      ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.`
-        + (got >= items.length ? ' New birds are saved as they are added.'
-          : bg ? ' Saving the rest in the background: you can close the app.'
-          : dlWanted() ? ' The rest saves by itself while the app is open.' : ' Tap Download to save the rest.')
-      : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). New birds are then saved as they are added.`;
+    const wifi = onWifi();
+    const rest = bg ? ' Saving the rest in the background: you can close the app.'
+      : !dlWanted() ? ' Tap Download to save the rest.'
+      : autoDlOk() ? ' The rest saves by itself while the app is open.'
+      : wifi === false ? ' Waiting for Wi-Fi to save the rest (or tick the box below).'
+      : ' Tap Download to save the rest.';
+    $('offlineInfo').textContent = S.prefs.offline && !dlWanted() && got < items.length
+      ? `Not saved on this phone. Tap Download to save them (about ${offlineMB(items)} MB, best on Wi-Fi).`
+      : got
+        ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.`
+          + (got >= items.length ? ' New birds are saved as they are added.' : rest)
+        : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). New birds are then saved as they are added.`;
+    $('dlMobile').checked = lsGet(DL_MOBILE) === '1';
   } catch {
     $('offlineInfo').textContent = "Offline saving isn't available in this browser.";
   }
@@ -2993,16 +3029,47 @@ $('dlBtn').addEventListener('click', () => runDownload(false));
 // Carry on by itself (only once asked for): on start, and when coming back to the app.
 const resumeDownload = () => { if (dlWanted() && document.visibilityState === 'visible') setTimeout(() => runDownload(true), 8000); };
 document.addEventListener('visibilitychange', resumeDownload);
+navigator.connection?.addEventListener?.('change', () => { if (dlWanted() && autoDlOk()) runDownload(true); }); // back on Wi-Fi
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'offline-saved') updateOfflineInfo(); });
+$('dlMobile').addEventListener('change', (e) => {
+  lsSet(DL_MOBILE, e.target.checked ? '1' : null);
+  if (e.target.checked) resumeDownload();
+  updateOfflineInfo();
+});
 
 $('dlDelete').addEventListener('click', async () => {
   if (!confirm('Delete the offline sounds and photos from this device?')) return;
   await caches.delete(MEDIA_CACHE);
   await caches.delete(PHOTO_CACHE);
-  try { localStorage.removeItem(DL_WANTED); } catch { /* fine */ } // stop saving new birds
+  lsSet(DL_WANTED, null); // stop saving new birds
+  if (S.prefs.offline) { S.prefs.offline = false; save(); } // other devices keep theirs; new ones won't ask
   toast('Downloads deleted');
   updateOfflineInfo();
 });
+
+// A new or cleared phone of someone who saved their birds for offline before: ask once, never
+// download by itself (it may be on mobile data). "Not now" isn't asked again on this phone.
+async function maybeAskOffline() {
+  if (!S.prefs.offline || dlWanted() || lsGet(DL_ASKED) || overlayOpen()
+    || !$('privacySheet').hidden || !$('newsSheet').hidden) return;
+  const items = offlineItems();
+  if (!(await missingItems(items)).length) { lsSet(DL_WANTED, '1'); return; } // all there after all
+  if (!$('privacySheet').hidden || !$('newsSheet').hidden) return; // opened while checking
+  $('dlAskText').textContent = `Your birds were saved for offline use before, but they're not on this phone. Save them now? About ${offlineMB(items)} MB, best on Wi-Fi.`;
+  $('dlAskSheet').hidden = false;
+}
+$('dlAskSave').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); runDownload(false); });
+$('dlAskLater').addEventListener('click', () => { $('dlAskSheet').hidden = true; lsSet(DL_ASKED, '1'); updateOfflineInfo(); });
+
+// Right after the first-open questions: the first ~20 birds' sounds and photos (~5 MB, the app's
+// short copies), so the first cards play at once. Data Saver on = only what the card needs.
+async function preDownload(n = 20) {
+  if (navigator.connection?.saveData || !navigator.onLine) return;
+  try {
+    const list = await missingItems(offlineItems(offlineBirds().slice(0, n)));
+    await saveItems(list);
+  } catch { /* the cards load them as needed */ }
+}
 
 // ---------- tabs ----------
 
@@ -3335,6 +3402,7 @@ async function finishSurvey() {
     save();
     $('survey').hidden = true;
     newCard();
+    setTimeout(preDownload, 1500); // after the first card's own sound has started loading
   }
 }
 
@@ -3487,7 +3555,7 @@ const isFirefoxAndroid = /Android/.test(UA) && /Firefox/.test(UA);
 let installEvt = null;   // the saved install popup
 let installSeen = false; // the browser offered an install this session (stays offered after "Cancel")
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; installSeen = true; updateInstall(); });
-addEventListener('appinstalled', () => { installEvt = null; installSeen = false; updateInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; installSeen = false; updateInstall(); keepStorage(); });
 function updateInstall() {
   const offer = !isStandalone() && (!!installEvt || installSeen || isIOS || isFirefoxAndroid);
   $('installBtn').hidden = !offer;
@@ -3542,6 +3610,7 @@ function backStep() {
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => $('newsOk').click();
   if (shown('installSheet')) return () => $('installOk').click();
+  if (shown('dlAskSheet')) return () => $('dlAskLater').click();
   if (shown('survey') && surveyStep > 1) return () => { surveyStep--; renderSurveyStep(); };
   if (shown('survey') || shown('welcome')) return null;
   const open = document.querySelector('details[open]');
@@ -3616,7 +3685,13 @@ async function start() {
     else newCard();
     if (back === 'recovery') openPwSheet();
     // After the cloud copy, which may hold an agreement (and seen news) from another device.
-    syncNow({ firstSignIn: !!back }).finally(() => { checkPrivacy(); maybeShowNews(); });
+    syncNow({ firstSignIn: !!back }).finally(() => {
+      checkPrivacy();
+      maybeShowNews();
+      // Saved for offline before this was remembered with the account (v2.5.1).
+      if (dlWanted() && S.prefs.offline === undefined) { S.prefs.offline = true; save(); }
+      maybeAskOffline();
+    });
     loadScores();
     loadDifficulty();
     Sync.refreshProfile().then(renderAvatar).catch(() => {});

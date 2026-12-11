@@ -2,6 +2,13 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.1 (2026-12-11)
+- Short copies for every bird that allows it: about 1,400 recordings of 779 birds now play from the app itself (faster, and less data).
+- Right after the first questions, the first ~20 birds' sounds and photos are saved ahead (about 5 MB; not with Data Saver on).
+- Offline: remembered with your account. A new or cleared phone asks once whether to save your birds again; it never downloads them by itself.
+- Settings → Offline: "Also download on mobile data" (off by default). Off = carrying on and adding new birds waits for Wi-Fi.
+- Saved offline files are kept when the phone runs low on space (where the browser allows it).
+
 ## 2.5.0 (2026-12-10)
 - "You mix these two up" cards: a flag next to each bird, to rate or flag that bird's recording.
 
