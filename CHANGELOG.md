@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.2 (2026-12-11)
+- Fix: one bird's short copy (XC860402) was empty and played no sound.
+
 ## 2.5.1 (2026-12-11)
 - Short copies for every bird that allows it: about 1,400 recordings of 779 birds now play from the app itself (faster, and less data).
 - Right after the first questions, the first ~20 birds' sounds and photos are saved ahead (about 5 MB; not with Data Saver on).

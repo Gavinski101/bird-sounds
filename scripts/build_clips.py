@@ -196,7 +196,7 @@ def main():
         for r in recs:
             src = ORIG / f"{r['xc']}.mp3"
             dst = CLIPS / f"{r['xc']}.m4a"
-            if src.exists() and not dst.exists():
+            if src.exists() and not (dst.exists() and dst.stat().st_size > 1000):  # empty = an earlier failed try
                 try:
                     encode(src, dst, CLIP_ARGS)
                     made += 1
