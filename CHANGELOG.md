@@ -2,6 +2,10 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.3 (2026-12-11)
+- Settings → Offline: "Stop downloading" button while saving. What's already saved stays.
+- Full-size recordings saved before the app had short copies are removed; the short copy plays instead. A background save started before then restarts with the short copies.
+
 ## 2.5.2 (2026-12-11)
 - Fix: one bird's short copy (XC860402) was empty and played no sound.
 

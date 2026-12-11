@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.2';
+const VERSION = '2.5.3';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -2935,7 +2935,9 @@ async function saveFetched(cache, url, res, it) {
 async function saveItems(list, progress) {
   const cache = await caches.open(MEDIA_CACHE);
   let failed = 0;
+  dlStop = false;
   for (let i = 0; i < list.length; i++) {
+    if (dlStop) break; // "Stop downloading"
     const it = list[i];
     progress?.((i + 1) / list.length);
     await quietTurn(); // never slow down the sound you're waiting for
@@ -2954,6 +2956,40 @@ async function saveItems(list, progress) {
 // Asks the browser not to clear the saved files when the phone runs low on space.
 const keepStorage = () => navigator.storage?.persist?.().catch(() => false);
 
+// Full xeno-canto files saved before the app had its own short copy of them (v2.5.2): the app
+// now plays the copy, so the old file only takes space.
+const replacedXc = (url) => { const m = /^https:\/\/xeno-canto\.org\/(\d+)\/download$/.exec(url); return !!(m && clips[m[1]]); };
+async function pruneReplaced() {
+  try {
+    const cache = await caches.open(MEDIA_CACHE);
+    for (const req of await cache.keys()) if (replacedXc(req.url)) await cache.delete(req);
+  } catch { /* fine */ }
+}
+
+// Background downloads, each with whether it still fetches files that now have a short copy.
+async function bgFetches() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg?.backgroundFetch) return [];
+  const out = [];
+  for (const id of await reg.backgroundFetch.getIds()) {
+    const f = await reg.backgroundFetch.get(id);
+    if (!f) continue;
+    const recs = await f.matchAll().catch(() => []);
+    out.push({ f, stale: recs.some((r) => replacedXc(r.request.url)) });
+  }
+  return out;
+}
+
+let dlStop = false;
+async function stopDownload() {
+  dlStop = true; // the in-app loop
+  for (const { f } of await bgFetches().catch(() => [])) await f.abort().catch(() => {});
+  lsSet(DL_WANTED, null); // no carrying on by itself
+  if (S.prefs.offline) { S.prefs.offline = false; save(); } // other phones won't ask either
+  toast('Stopped. What was saved stays; Delete downloads removes it.');
+  updateOfflineInfo();
+}
+
 let downloading = false;
 async function runDownload(quiet = false) {
   if (downloading || !navigator.onLine) return;
@@ -2965,6 +3001,9 @@ async function runDownload(quiet = false) {
     if (!S.prefs.offline) { S.prefs.offline = true; save(); } // remembered with the account
   }
   try {
+    await pruneReplaced();
+    // One started before the short copies existed would fetch the big originals: start it again.
+    for (const { f, stale } of await bgFetches().catch(() => [])) if (stale) await f.abort().catch(() => {});
     const missing = await missingItems(offlineItems());
     if (!missing.length) { if (!quiet) toast('All saved for offline use'); return; }
     // Android / desktop Chrome: the browser downloads in the background, also after the app closes.
@@ -3020,6 +3059,7 @@ async function updateOfflineInfo() {
           + (got >= items.length ? ' New birds are saved as they are added.' : rest)
         : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). New birds are then saved as they are added.`;
     $('dlMobile').checked = lsGet(DL_MOBILE) === '1';
+    $('dlCancel').hidden = !(bg || downloading || (dlWanted() && got < items.length));
   } catch {
     $('offlineInfo').textContent = "Offline saving isn't available in this browser.";
   }
@@ -3030,7 +3070,8 @@ $('dlBtn').addEventListener('click', () => runDownload(false));
 const resumeDownload = () => { if (dlWanted() && document.visibilityState === 'visible') setTimeout(() => runDownload(true), 8000); };
 document.addEventListener('visibilitychange', resumeDownload);
 navigator.connection?.addEventListener?.('change', () => { if (dlWanted() && autoDlOk()) runDownload(true); }); // back on Wi-Fi
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'offline-saved') updateOfflineInfo(); });
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'offline-saved') pruneReplaced().then(updateOfflineInfo); });
+$('dlCancel').addEventListener('click', stopDownload);
 $('dlMobile').addEventListener('change', (e) => {
   lsSet(DL_MOBILE, e.target.checked ? '1' : null);
   if (e.target.checked) resumeDownload();
@@ -3697,6 +3738,7 @@ async function start() {
     Sync.refreshProfile().then(renderAvatar).catch(() => {});
     if (await updateOwner()) { applyArea(); renderTop(); }
     checkFeedback(true);
+    pruneReplaced();
     resumeDownload();
   } catch (e) {
     $('topSub').textContent = "Couldn't load the bird data. Check your connection and reload.";
