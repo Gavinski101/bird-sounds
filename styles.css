@@ -204,8 +204,6 @@ html.compact .area-bar b { font-size: 15px; }
 /* On an own list: × in the row's top-right corner removes the bird from the list. */
 .bird-row.in-list { position: relative; padding-right: 34px; }
 .row-x { position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
-#addTop20 { margin-bottom: 6px; }
-#addTop20[hidden] { display: none; }
 .list-sheet { display: flex; flex-direction: column; height: 88dvh; overflow: hidden; }
 #addSheet .search { margin-bottom: 4px; padding: 10px 12px; }
 .list-birds { flex: 1; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--line); }

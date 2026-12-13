@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.1 (2026-12-13)
+- Adding birds to a list: the "Add the 20 commonest" button is gone.
+
 ## 2.6.0 (2026-12-13)
 - "+ Add" now offers "Add a new location" or "Create a new empty list".
 - Naming a list and removing a place or list use the app's own popup instead of the browser's box ("…github.io says").

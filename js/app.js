@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.0';
+const VERSION = '2.6.1';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -2962,8 +2962,6 @@ function openAddBirds(l, q = '') {
   addTo = l;
   $('addTitle').textContent = `Add to ${l.name}`;
   $('addSearch').value = q;
-  const place = areaById(l.from) || areaById(DEFAULT_AREA);
-  $('addTop20').textContent = `Add the 20 commonest of ${place.name}`;
   renderAddBirds();
   $('addSheet').hidden = false;
   $('addBirds').scrollTop = 0;
@@ -2991,7 +2989,6 @@ function renderAddBirds() {
     </div>`).join('') || '<p class="muted small">No birds match.</p>';
   const n = addTo.birds.length;
   $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
-  $('addTop20').hidden = !!q || n >= 20;
 }
 $('addSheet').addEventListener('click', (e) => {
   if (e.target === $('addSheet') || e.target.closest('#addX') || e.target.closest('#addDone')) return closeAddBirds();
@@ -3006,12 +3003,6 @@ $('addBirds').addEventListener('change', (e) => {
   $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
 });
 $('addSearch').addEventListener('input', renderAddBirds);
-$('addTop20').addEventListener('click', () => {
-  const add = placeBirds(addTo).slice(0, 20).map((b) => b.id).filter((id) => !addTo.birds.includes(id));
-  addTo.birds.push(...add);
-  sortListBirds(addTo, add);
-  renderAddBirds();
-});
 
 // Bird page: "+ Add to list" -> your lists with ticks (a bird can be in several).
 function inListsHtml(id) {
