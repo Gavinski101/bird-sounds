@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.9';
+const VERSION = '2.6.0';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -2859,9 +2859,34 @@ function refreshView() {
 // The list's place: the region it was made from (birds are learnt commonest first there).
 const fromPlace = () => (isListId(currentAreaId()) ? areaById(currentAreaId())?.fromArea?.id : currentAreaId()) || DEFAULT_AREA;
 
+// The app's own question box: a name (input given, resolves the text or null) or yes/no
+// (resolves true/false). The browser's prompt/confirm showed "gavinski101.github.io says".
+let askDone = null;
+function ask(text, { input = null, ok = 'OK', danger = false } = {}) {
+  $('askText').textContent = text;
+  $('askInput').hidden = input == null;
+  $('askInput').value = input ?? '';
+  $('askOk').textContent = ok;
+  $('askOk').classList.toggle('danger', danger);
+  $('askSheet').hidden = false;
+  if (input != null) setTimeout(() => $('askInput').focus(), 50);
+  return new Promise((res) => { askDone = res; });
+}
+function closeAsk(yes) {
+  $('askSheet').hidden = true;
+  const done = askDone;
+  askDone = null;
+  done?.($('askInput').hidden ? yes : (yes ? $('askInput').value.trim() : null));
+}
+$('askOk').addEventListener('click', () => closeAsk(true));
+$('askCancel').addEventListener('click', () => closeAsk(false));
+$('askSheet').addEventListener('click', (e) => { if (e.target === $('askSheet')) closeAsk(false); });
+$('askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') closeAsk(true); });
+
 async function newList() {
-  const name = (prompt('Name for the new list', myLists().length ? `My list ${myLists().length + 1}` : 'My list') || '').trim();
-  if (!name) return null;
+  const typed = await ask('Name for the new list', { input: '' });
+  if (typed == null) return null;
+  const name = typed || (myLists().length ? `My list ${myLists().length + 1}` : 'My list');
   const l = { id: Date.now().toString(36), name: name.slice(0, 40), from: fromPlace(), birds: [] };
   S.prefs.lists = [...myLists(), l];
   save();
@@ -2874,7 +2899,7 @@ async function removeItem(id) {
   const isL = isListId(id);
   const l = isL && myLists().find((x) => listAreaId(x) === id);
   const name = isL ? l.name : areaById(id).name;
-  if (!confirm(isL ? `Delete the list "${name}"? Your progress on its birds is kept.` : `Remove ${name} from your places? Your progress is kept.`)) return;
+  if (!await ask(isL ? `Delete the list "${name}"? Your progress on its birds is kept.` : `Remove ${name} from your places? Your progress is kept.`, { ok: isL ? 'Delete' : 'Remove', danger: true })) return;
   if (isL) S.prefs.lists = myLists().filter((x) => x.id !== l.id);
   else S.prefs.places = placeIds().filter((x) => x !== id);
   if (currentAreaId() === id) {
@@ -4055,6 +4080,7 @@ function backStep() {
   if (shown('addSheet')) return () => closeAddBirds();
   if (shown('toListsSheet')) return () => closeToLists();
   if (shown('switchSheet')) return () => closeSwitch();
+  if (shown('askSheet')) return () => closeAsk(false);
   if (shown('addAskSheet')) return () => { $('addAskSheet').hidden = true; };
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => closeNews();

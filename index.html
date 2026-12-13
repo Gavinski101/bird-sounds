@@ -2,7 +2,7 @@
 <html lang="en" data-theme="original">
 <head>
   <meta charset="utf-8">
-  <meta name="app-version" content="2.5.9"><!-- = VERSION in js/app.js, every release -->
+  <meta name="app-version" content="2.6.0"><!-- = VERSION in js/app.js, every release -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bird Sounds</title>
   <meta name="description" content="Learn Southern African birds by their calls.">
@@ -325,11 +325,22 @@
 
   <!-- "+ Add" in the dropdown: a place or a new list -->
   <div class="sheet-bg center" id="addAskSheet" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addAskTitle">
-      <h2 id="addAskTitle">Add</h2>
-      <button class="btn block" id="addAskPlace">A place</button>
-      <button class="btn block" id="addAskList">A new list</button>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Add">
+      <button class="btn block" id="addAskPlace">Add a new location</button>
+      <button class="btn block" id="addAskList">Create a new empty list</button>
       <button class="btn ghost block" id="addAskCancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- The app's own question / name box (the browser's showed "…github.io says") -->
+  <div class="sheet-bg center" id="askSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askText">
+      <p class="ask-text" id="askText"></p>
+      <input class="ask-input" id="askInput" maxlength="40" autocomplete="off" placeholder="e.g. Garden birds">
+      <div class="news-nav">
+        <button class="btn ghost" id="askCancel">Cancel</button>
+        <button class="btn" id="askOk">OK</button>
+      </div>
     </div>
   </div>
 

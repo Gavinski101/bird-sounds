@@ -180,6 +180,12 @@ html.compact .area-bar b { font-size: 15px; }
 .sheet-bg.center { align-items: center; padding: 16px; }
 .sheet-bg.center .sheet { border-radius: 20px; max-width: 360px; padding-bottom: 16px; }
 #addAskSheet .btn.block { margin-top: 8px; }
+#addAskSheet .btn.block:first-child { margin-top: 0; }
+#askSheet { z-index: 26; } /* over the dropdown and the bird page's list popup */
+.ask-text { margin: 0 0 12px; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.ask-input { width: 100%; margin-bottom: 14px; font: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.ask-input[hidden] { display: none; }
+#askOk.danger { background: var(--bad); color: #fff; }
 #addSheet .sheet, #toListsSheet .sheet { position: relative; }
 #addSheet h2, #toListsSheet h2 { padding-right: 40px; }
 .sw-head { margin: 14px 0 6px; font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
