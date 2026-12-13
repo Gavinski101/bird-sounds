@@ -2,6 +2,13 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.8 (2026-12-13)
+- Your own bird lists: tap ▾ next to the name at the top (every tab) to make, rename or delete lists and switch between them. Learn only the birds in a list.
+- Several places: regions you've used stay in the same ▾ menu, one tap away; "+ Add a place" adds more.
+- Birds tab on a list: "+ Add birds" searches every bird; − removes a bird (its progress is kept). The bird page has "+ Add to list".
+- On a short list the 4 choices are filled with similar birds from the list's area, so it stays a real test.
+- A big "Learning" bar at the top of Study, Birds and Progress shows what you are learning and opens the menu. The region choice moved there from Settings.
+
 ## 2.5.7 (2026-12-11)
 - Fix: on short windows and small phones the answer buttons' panel stuck out past the sides of the card.
 

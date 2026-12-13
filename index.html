@@ -36,13 +36,15 @@
   <header class="top">
     <div class="top-text">
       <div class="top-title">Bird Sounds</div>
-      <div class="top-sub" id="topSub">Loading…</div>
     </div>
     <div class="top-actions">
       <button class="install-btn" id="installBtn" type="button" hidden aria-label="Install the app" title="Install the app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Install</span></button>
       <button class="avatar signed-out" id="avatarBtn" aria-label="Account"></button>
       <span class="fb-badge" id="fbBadge" hidden></span>
     </div>
+    <!-- What you are learning: a place or an own list (v2.5.8); opens the switcher -->
+    <button class="area-bar" id="areaBar" type="button"><span class="ab-k">Learning</span><b id="areaBarName">…</b><span class="ab-v" aria-hidden="true">▾</span></button>
+    <div class="top-sub" id="topSub">Loading…</div>
   </header>
 
   <main>
@@ -96,6 +98,7 @@
 
     <!-- Birds -->
     <section id="view-birds" class="view" aria-label="Birds">
+      <div id="birdsTop"></div>
       <input class="search" id="search" type="search" placeholder="Search birds" autocomplete="off">
       <div id="birdList"></div>
     </section>
@@ -117,7 +120,7 @@
         <button class="btn" id="installBtn2" type="button">Install the app</button>
       </div>
       <div class="panel">
-        <h2>Your level and area</h2>
+        <h2>How you learn</h2>
         <p class="muted small">Moving to a higher level adds birds straight away. Moving down keeps the birds already in play.</p>
         <label class="small muted" for="levelSel">How well do you know bird calls?</label>
         <select id="levelSel"></select>
@@ -125,8 +128,6 @@
         <select id="orderSel"></select>
         <p class="small muted" style="margin:10px 0 4px"><span id="habLabel">Habitats to focus on (none = all)</span></p>
         <div class="opts hab-grid" id="habSettings"></div>
-        <p class="small muted" style="margin:10px 0 4px">Region: pick a whole region or a smaller area inside it</p>
-        <button class="opt area-opt block" id="areaBtn" type="button"></button>
       </div>
       <div class="panel">
         <h2>Bird names</h2>
@@ -318,6 +319,42 @@
   </div>
 
   <!-- Region picker (Settings); borrows #areaOpts from the survey -->
+  <!-- What to learn: places used before + own bird lists (v2.5.8) -->
+  <div class="sheet-bg" id="switchSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
+      <button class="news-x" id="switchX" aria-label="Close">&times;</button>
+      <h2 id="switchTitle">What to learn</h2>
+      <div id="switchBody"></div>
+    </div>
+  </div>
+
+  <!-- Add birds to an own list (v2.5.8): search every bird -->
+  <div class="sheet-bg" id="addSheet" hidden>
+    <div class="sheet tall list-sheet" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+      <button class="news-x" id="addX" aria-label="Done">&times;</button>
+      <h2 id="addTitle">Add birds</h2>
+      <input class="search" id="addSearch" type="search" placeholder="Search all birds" autocomplete="off">
+      <button class="btn ghost block" id="addTop20"></button>
+      <div class="list-birds" id="addBirds"></div>
+      <div class="list-foot">
+        <span id="addCount"></span>
+        <button class="btn" id="addDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bird page: which of your lists this bird is in (v2.5.8) -->
+  <div class="sheet-bg" id="toListsSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="toListsTitle">
+      <button class="news-x" id="toListsX" aria-label="Done">&times;</button>
+      <p class="sw-head" style="margin-top:0">Add to list</p>
+      <h2 id="toListsTitle"></h2>
+      <div id="toListsBody"></div>
+      <button class="btn ghost block sw-add" id="toListsNew">+ New list</button>
+      <button class="btn block" id="toListsDone">Done</button>
+    </div>
+  </div>
+
   <div class="sheet-bg" id="areaSheet" hidden>
     <div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="areaTitle">
       <h2 id="areaTitle">Choose a region</h2>

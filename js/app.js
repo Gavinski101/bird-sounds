@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.5.7';
+const VERSION = '2.5.8';
 const STORE_KEY = 'bird-sounds-v1';
 const MEDIA_CACHE = 'bird-sounds-media';
 const TIER_ORDER = ['Common', 'Regular', 'Uncommon', 'Scarce']; // v2.1.3: was Beginner/Easy/Medium/Hard
@@ -20,6 +20,7 @@ let allSpecies = [];
 let areas = [];
 let byId = {};
 let areaIds = new Set(); // ids of `species`: birds of the current area
+let fillSpecies = []; // own list: other birds of the region it was made from (answer choices)
 let calls = {};
 let nameSets = {};
 let guide = { birds: {}, similar: [] }; // data/guide.json: ease by ear, memory aids, sound-alike pairs
@@ -181,6 +182,7 @@ function renderAccount() {
     updateOwner().then((changed) => {
       if (!changed) return;
       checkFeedback(true);
+      if (copyPrivateLists()) cur = null;
       applyArea();
       renderTop();
       if ($('view-settings').classList.contains('active')) renderSettings();
@@ -1712,7 +1714,14 @@ function makeChoices() {
   const inPlay = shuffle(others.filter((x) => pool.has(x.id) && x.familySci !== sp.familySci));
   const rest = shuffle(others.filter((x) => !pool.has(x.id) && x.familySci !== sp.familySci));
   const order = [...sameFam, ...inPlay, ...rest];
-  const pick = [...new Set([...confused.slice(0, 2), ...order.filter(near), ...order])].slice(0, 3).map((x) => x.id);
+  // Own list (v2.5.8): when the list has too few birds sharing a habitat, birds of the region
+  // it was made from fill in, sound-alikes first, so a short list is still a real test.
+  const fill = fillSpecies.filter((x) => x.id !== sp.id);
+  const fillIds = new Set(fill.map((x) => x.id));
+  const fillConf = [...L.confusedWith(S.learn, sp.id).map((c) => c.id), ...partners(community.pairs), ...partners(guide.similar || [])]
+    .filter((id) => fillIds.has(id)).map((id) => byId[id]);
+  const fillOrder = [...fillConf, ...shuffle(fill.filter((x) => x.familySci === sp.familySci)), ...shuffle(fill.slice(0, 80))];
+  const pick = [...new Set([...confused.slice(0, 2), ...order.filter(near), ...fillOrder.filter(near), ...order, ...fillOrder])].slice(0, 3).map((x) => x.id);
   return shuffle([sp.id, ...pick]);
 }
 
@@ -2206,8 +2215,9 @@ function renderTop() {
   const s = L.summary(S.learn, species);
   const st = currentStreak();
   const mc = L.medalCounts(S.learn, species);
-  $('topSub').innerHTML = `<span data-tip="${esc(TIPS.area)}">${esc(area)}</span> · `
-    + `<span data-tip="${esc(birdListTip('inPlay'))}">${s.inPlay} birds in play</span> · `
+  $('areaBarName').textContent = area;
+  $('areaBar').setAttribute('aria-label', `Learning: ${area}. Change`);
+  $('topSub').innerHTML = `<span data-tip="${esc(birdListTip('inPlay'))}">${s.inPlay} birds in play</span> · `
     + `<span data-tip="${esc(birdListTip('met'))}">${s.met} met</span> · `
     + [1, 2, 3].map((m) => `<span data-tip="${esc(medalListTip(m))}">${MEDAL[m]}${mc[m]}</span>`).join(' ')
     + (streakState().best ? ` · <span data-tip="${esc(TIPS.streak)}">🔥 ${st}/${streakState().best}</span>` : '');
@@ -2218,6 +2228,11 @@ function renderTop() {
 function renderBirds() {
   const q = $('search').value.trim().toLowerCase();
   const match = (sp) => !q || [...Object.values(sp.names), sp.sci, sp.listName, sp.family].some((v) => v.toLowerCase().includes(q));
+  // An own list (v2.5.8): search only searches the list; "+ Add birds" searches every bird.
+  const ownList = areaById(currentAreaId())?.list;
+  $('search').placeholder = ownList ? `Search in ${ownList.name}` : 'Search birds';
+  $('birdsTop').innerHTML = ownList
+    ? `<button class="btn block" data-addbirds>+ Add birds to ${esc(ownList.name)}</button>` : '';
   let html = '';
   for (const tier of TIER_ORDER) {
     const list = species.filter((sp) => sp.tier === tier && match(sp)).sort((x, y) => x.rank - y.rank);
@@ -2228,15 +2243,35 @@ function renderBirds() {
         <img src="${esc(thumbUrl(sp))}" alt="" loading="lazy">
         <div class="nm"><div>${esc(nm(sp))}</div><div class="small muted">${chip(L.status(S.learn, sp.id))}${medalChip(sp.id)} ${esc(sp.family)}</div></div>
         <button class="mini-play" data-play="${sp.id}" aria-label="Play ${esc(nm(sp))}">${PLAY_SVG}</button>
+        ${ownList ? `<button class="mini-play remove" data-unlist="${sp.id}" aria-label="Remove ${esc(nm(sp))} from ${esc(ownList.name)}">&minus;</button>` : ''}
       </div>`;
     }
   }
-  $('birdList').innerHTML = html || '<p class="muted">No birds match.</p>';
+  $('birdList').innerHTML = html || (ownList && q
+    ? `<p class="muted">Not in this list.</p><button class="btn ghost block" data-addbirds>+ Add birds</button>`
+    : '<p class="muted">No birds match.</p>');
 }
 
 $('search').addEventListener('input', renderBirds);
 
-$('birdList').addEventListener('click', (e) => {
+$('view-birds').addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-addbirds]')) return;
+  const l = areaById(currentAreaId())?.list;
+  if (l) openAddBirds(l, $('search').value.trim());
+});
+
+$('birdList').addEventListener('click', async (e) => {
+  const un = e.target.closest('[data-unlist]');
+  if (un) {
+    e.stopPropagation();
+    const l = areaById(currentAreaId())?.list;
+    if (!l) return;
+    if (l.birds.length === 1) return toast('It is the last bird of this list. Delete the list with ▾ at the top instead.');
+    const name = nm(byId[un.dataset.unlist]);
+    setInList(l, un.dataset.unlist, false);
+    await listChanged(l);
+    return toast(`Removed ${name} from ${l.name}: its progress is kept`);
+  }
   const p = e.target.closest('[data-play]');
   if (p) {
     e.stopPropagation();
@@ -2295,6 +2330,7 @@ function openBird(id) {
     ${habitatChips(id) ? `<div class="reveal-meta">${habitatChips(id)}</div>` : ''}
     <div class="reveal-meta"><span class="chip" data-tip="${esc(TIPS.family)}">${esc(sp.family)}</span><span class="chip" data-tip="${esc(tierTip(sp))}">${esc(sp.tier)}</span>${chip(L.status(S.learn, id))}${medalChip(id)}</div>
     ${b && (b.right || b.wrong) ? `<p class="small muted" style="text-align:center">Right ${b.right} · Missed ${b.wrong}${b.ur || b.uw ? ` <span data-tip="${esc(TIPS.medalAnswers)}">· on medal checks: right ${b.ur || 0} · missed ${b.uw || 0}</span>` : ''}</p>` : ''}
+    ${inListsHtml(id)}
     ${medalNextHtml(id)}
     ${soundTipHtml(id) ? `<div class="sound-tip">${soundTipHtml(id)}</div>` : ''}
     ${confusedHtml(id)}
@@ -2334,6 +2370,8 @@ $('birdDetail').addEventListener('click', (e) => {
   if (cf) { const r = activeRecs(cf.dataset.cfplay)[0]; return r && playRec(r, cf); }
   const op = e.target.closest('[data-open]');
   if (op) { stopAudio(); return openBird(op.dataset.open); }
+  const tl = e.target.closest('[data-tolists]');
+  if (tl) return openToLists(tl.dataset.tolists);
   const s = e.target.closest('[data-star]');
   if (s) { setStars(s.dataset.xc, +s.dataset.star); return openBird(id); }
   const f = e.target.closest('[data-flagrec]');
@@ -2534,10 +2572,6 @@ function renderSettings() {
     `<option value="${k}" ${k === (S.prefs.order || 'distinct') ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
   $('habSettings').innerHTML = habitatOpts(S.prefs.habitats || [], true);
   $('habLabel').dataset.tip = TIPS.habitats;
-  const ca = areaById(currentAreaId()) || areaById(DEFAULT_AREA);
-  const caWhere = areaPath(areaById(ca.parent) || { name: '' }).split(' › ').slice(1).join(' › ');
-  $('areaBtn').innerHTML = `<b>${esc(ca.name)} <span class="change">Change</span></b>`
-    + (caWhere ? `<span class="area-where">${esc(caWhere)}</span>` : '') + `<span>${birdCount(ca)} birds</span>`;
   $('syncCode').value = exportCode();
   renderAccount();
   updateOfflineInfo();
@@ -2578,16 +2612,17 @@ $('orderSel').addEventListener('change', (e) => {
   toast(`${ORDERS[e.target.value].label}: progress on every bird is kept`);
 });
 
-// Settings region picker: the survey's tree + search, shown in a sheet.
-$('areaBtn').addEventListener('click', () => {
-  surveyPick.area = currentAreaId();
+// The survey's region tree + search, shown in a sheet: adds a place.
+function openAreaSheet() {
+  const start = currentAreaId();
+  surveyPick.area = isListId(start) ? '' : start;
   for (let a = areaById(surveyPick.area); a; a = areaById(a.parent)) if (a.parent) openAreas.add(a.parent);
   areaQuery = '';
   $('areaSheetBody').append($('areaOpts'));
   renderAreaPicker();
   $('areaSheet').hidden = false;
   $('areaOpts').querySelector('.on')?.scrollIntoView({ block: 'center' });
-});
+}
 
 function closeAreaSheet() {
   $('areaSheet').hidden = true;
@@ -2599,12 +2634,10 @@ $('areaSheet').addEventListener('click', async (e) => {
   if (toggleArea(e)) return;
   const ar = e.target.closest('[data-area]');
   if (!ar) return;
-  if (ar.dataset.area !== currentAreaId() && await chooseArea(ar.dataset.area)) {
-    cur = null;
-    toast(`Region: ${area}`);
-  }
+  const id = ar.dataset.area;
   closeAreaSheet();
-  renderSettings();
+  if (id !== currentAreaId() && await chooseArea(id)) afterSwitch();
+  else if (id === currentAreaId()) { rememberPlace(id); save(); }
 });
 
 // ---------- areas ----------
@@ -2622,8 +2655,26 @@ function nearArea() {
   return { id: 'near', name: `Near me (${NEAR_KM} km)`, parent: null, near: true, ranks: n?.ranks || {}, totalSpecies: n?.total || 0, at: n?.at, v: n?.v };
 }
 
-const visibleAreas = () => [nearArea(), ...areas.filter((a) => !a.private || isOwner)];
-const areaById = (id) => visibleAreas().find((a) => a.id === id);
+const visibleAreas = () => [nearArea(), ...areas.filter((a) => !a.private || (isOwner && !S.prefs.privateCopied))];
+
+// v2.5.8: private lists (the owner's 100 birds) become ordinary own lists, once, so they can be
+// edited like anyone's; whoever was learning one carries on with its copy.
+function copyPrivateLists() {
+  if (!isOwner || S.prefs.privateCopied) return false;
+  for (const a of areas.filter((x) => x.private)) {
+    const l = { id: a.id, name: a.name, from: 'george', birds: Object.keys(a.ranks).filter((id) => knownIds.has(id)).sort((x, y) => a.ranks[x] - a.ranks[y]) };
+    if (!myLists().some((x) => x.id === l.id)) S.prefs.lists = [...myLists(), l];
+    if (S.prefs.area === a.id) S.prefs.area = listAreaId(l);
+    S.prefs.places = (S.prefs.places || []).filter((x) => x !== a.id);
+  }
+  S.prefs.privateCopied = true;
+  save();
+  return true;
+}
+const areaById = (id) => {
+  if (isListId(id)) { const l = myLists().find((x) => listAreaId(x) === id); return l && listArea(l); }
+  return visibleAreas().find((a) => a.id === id);
+};
 const currentAreaId = () => (areaById(S.prefs.area) ? S.prefs.area : DEFAULT_AREA);
 // Only birds we have recordings for count (allSpecies is already filtered to those).
 let knownIds = new Set();
@@ -2703,13 +2754,279 @@ async function chooseArea(id) {
       }
     }
   }
+  // The region being left is kept too: people who chose it before places existed have none saved.
+  if (!isListId(currentAreaId())) rememberPlace(currentAreaId());
   S.prefs.area = id;
+  if (!isListId(id)) rememberPlace(id);
   applyArea();
   L.ensurePool(S.learn, species);
   save();
   renderTop();
   return true;
 }
+
+// ---------- own lists and places (v2.5.8) ----------
+// Tester feedback 2026-12-12: choose your own birds and learn only those. A list behaves like a
+// region ('list:<id>' in prefs.area), so progress, medals, choices and offline saving work as
+// usual; a bird's progress is shared by every list and region it is in. Places = the regions
+// you have used (prefs.places, newest first), one tap away in the switcher.
+const PLACES_MAX = 8;
+const isListId = (id) => typeof id === 'string' && id.startsWith('list:');
+const listAreaId = (l) => `list:${l.id}`;
+const myLists = () => S.prefs.lists || [];
+// Ranks come from the region the list was made from, so it is learnt commonest first there;
+// birds from elsewhere follow in the order they were ticked.
+function listArea(l) {
+  const from = visibleAreas().find((a) => a.id === l.from) || visibleAreas().find((a) => a.id === DEFAULT_AREA);
+  const base = from?.ranks || {};
+  const max = Math.max(0, ...Object.values(base));
+  const ranks = {};
+  l.birds.forEach((id, i) => { ranks[id] = base[id] ?? max + 1 + i; });
+  return { id: listAreaId(l), name: l.name, parent: null, list: l, fromArea: from, ranks, totalSpecies: l.birds.length };
+}
+function rememberPlace(id) {
+  S.prefs.places = [id, ...(S.prefs.places || []).filter((x) => x !== id)].slice(0, PLACES_MAX);
+}
+// The current region always shows, also for people who chose it before places existed.
+function placeIds() {
+  const ids = [...(S.prefs.places || [])];
+  const curId = currentAreaId();
+  if (!isListId(curId) && !ids.includes(curId)) ids.unshift(curId);
+  return ids.filter((id) => areaById(id));
+}
+
+// The ▾ next to the name at the top (every tab): switch places and lists, add a place, make,
+// rename or delete a list (user 2026-12-13: managed here, not in Settings).
+let swMenu = null; // id of the list whose Rename / Delete row is open
+function openSwitch() {
+  swMenu = null;
+  renderSwitch();
+  $('switchSheet').hidden = false;
+}
+function closeSwitch() { $('switchSheet').hidden = true; }
+
+function renderSwitch() {
+  const curId = currentAreaId();
+  const row = (id, name, sub, side) => `<div class="sw-row">
+    <button class="opt sw-opt ${id === curId ? 'on' : ''}" data-sw="${esc(id)}"><b>${esc(name)}</b><span>${esc(sub)}</span></button>${side}</div>`;
+  const places = placeIds().map(areaById);
+  const lists = myLists();
+  $('switchBody').innerHTML = '<p class="sw-head">Places</p>'
+    + places.map((a) => row(a.id, a.name, a.near && !birdCount(a) ? 'Uses your location' : `${birdCount(a)} birds`,
+      a.id === curId ? '' : `<button class="sw-side sw-x" data-sw-forget="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from places">&times;</button>`)).join('')
+    + '<button class="btn ghost block sw-add" id="swAddPlace">+ Add a place</button>'
+    + '<p class="sw-head">My lists</p>'
+    + (lists.length ? '' : '<p class="muted small sw-none">Pick just the birds you want to learn.</p>')
+    + lists.map((l) => row(listAreaId(l), l.name, l.birds.length ? `${l.birds.length} ${l.birds.length === 1 ? 'bird' : 'birds'}` : 'No birds yet: tap to add some',
+      `<button class="sw-side sw-x" data-sw-menu="${esc(l.id)}" aria-label="Rename or delete ${esc(l.name)}">⋯</button>`)
+      + (swMenu === l.id ? `<div class="sw-menu"><button class="btn ghost" data-sw-rename="${esc(l.id)}">Rename</button><button class="btn ghost danger-text" data-sw-delete="${esc(l.id)}">Delete</button></div>` : '')).join('')
+    + '<button class="btn ghost block sw-add" id="swNewList">+ New list</button>';
+}
+
+// After switching what to learn: a fresh card on Study, fresh lists on Birds and Progress.
+function afterSwitch() {
+  cur = null;
+  toast(`Learning: ${area}`);
+  refreshView();
+}
+function refreshView() {
+  if ($('view-study').classList.contains('active')) { if (!cur) newCard(); }
+  if ($('view-birds').classList.contains('active')) renderBirds();
+  if ($('view-progress').classList.contains('active')) renderProgress();
+  if ($('view-settings').classList.contains('active')) renderSettings();
+}
+
+// The list's place: the region it was made from (birds are learnt commonest first there).
+const fromPlace = () => (isListId(currentAreaId()) ? areaById(currentAreaId())?.fromArea?.id : currentAreaId()) || DEFAULT_AREA;
+
+async function newList() {
+  const name = (prompt('Name for the new list', myLists().length ? `My list ${myLists().length + 1}` : 'My list') || '').trim();
+  if (!name) return null;
+  const l = { id: Date.now().toString(36), name: name.slice(0, 40), from: fromPlace(), birds: [] };
+  S.prefs.lists = [...myLists(), l];
+  save();
+  return l;
+}
+
+async function deleteList(l) {
+  if (!confirm(`Delete the list "${l.name}"? Your progress on its birds is kept.`)) return;
+  const wasCurrent = currentAreaId() === listAreaId(l);
+  S.prefs.lists = myLists().filter((x) => x.id !== l.id);
+  if (wasCurrent) {
+    if (await chooseArea(placeIds()[0] || DEFAULT_AREA)) afterSwitch();
+  } else save();
+  toast(`Deleted "${l.name}"`);
+}
+
+$('switchSheet').addEventListener('click', async (e) => {
+  if (e.target === $('switchSheet') || e.target.closest('#switchX')) return closeSwitch();
+  const findL = (id) => myLists().find((l) => l.id === id);
+  const forget = e.target.closest('[data-sw-forget]');
+  if (forget) {
+    S.prefs.places = placeIds().filter((x) => x !== forget.dataset.swForget);
+    save();
+    return renderSwitch();
+  }
+  const menu = e.target.closest('[data-sw-menu]');
+  if (menu) { swMenu = swMenu === menu.dataset.swMenu ? null : menu.dataset.swMenu; return renderSwitch(); }
+  const ren = e.target.closest('[data-sw-rename]');
+  if (ren) {
+    const l = findL(ren.dataset.swRename);
+    const name = (prompt('New name for the list', l.name) || '').trim();
+    if (name && name !== l.name) {
+      l.name = name.slice(0, 40);
+      save();
+      if (currentAreaId() === listAreaId(l)) { applyArea(); renderTop(); refreshView(); }
+    }
+    swMenu = null;
+    return renderSwitch();
+  }
+  const del = e.target.closest('[data-sw-delete]');
+  if (del) { closeSwitch(); return deleteList(findL(del.dataset.swDelete)); }
+  if (e.target.closest('#swNewList')) {
+    closeSwitch();
+    const l = await newList();
+    if (l) openAddBirds(l);
+    return;
+  }
+  if (e.target.closest('#swAddPlace')) { closeSwitch(); return openAreaSheet(); }
+  const sw = e.target.closest('[data-sw]');
+  if (!sw) return;
+  closeSwitch();
+  const l = isListId(sw.dataset.sw) && findL(sw.dataset.sw.slice(5));
+  if (l && !l.birds.length) return openAddBirds(l); // nothing to learn yet: add birds first
+  if (sw.dataset.sw !== currentAreaId() && await chooseArea(sw.dataset.sw)) afterSwitch();
+});
+$('areaBar').addEventListener('click', openSwitch);
+
+// A list's birds changed. The list being learnt: new birds join, removed ones wait (progress
+// kept); a new list switches to it once it has birds.
+async function listChanged(l, { open = false } = {}) {
+  save();
+  if (currentAreaId() === listAreaId(l)) {
+    applyArea();
+    L.ensurePool(S.learn, species);
+    if (cur && !areaIds.has(cur.id)) cur = null;
+    save();
+    renderTop();
+    refreshView();
+  } else if (open && l.birds.length && await chooseArea(listAreaId(l))) afterSwitch();
+}
+// Keep a list in the order of its place (commonest first); others after, in the order added.
+function sortListBirds(l, added) {
+  const a = areaById(l.from) || areaById(DEFAULT_AREA);
+  const rk = (id) => a.ranks[id] ?? 1e6 + (added.indexOf(id) + 1 || l.birds.indexOf(id));
+  l.birds.sort((x, y) => rk(x) - rk(y));
+}
+function setInList(l, id, on) {
+  if (on && !l.birds.includes(id)) { l.birds.push(id); sortListBirds(l, [id]); }
+  if (!on) l.birds = l.birds.filter((x) => x !== id);
+}
+
+// "Add birds" screen: search every bird, ▶ to hear it, tick to add. With no search it shows the
+// list's place, commonest first, with a quick start for an empty list.
+let addTo = null; // the list being added to
+function openAddBirds(l, q = '') {
+  addTo = l;
+  $('addTitle').textContent = `Add to ${l.name}`;
+  $('addSearch').value = q;
+  const place = areaById(l.from) || areaById(DEFAULT_AREA);
+  $('addTop20').textContent = `Add the 20 commonest of ${place.name}`;
+  renderAddBirds();
+  $('addSheet').hidden = false;
+  $('addBirds').scrollTop = 0;
+}
+async function closeAddBirds() {
+  stopAudio();
+  $('addSheet').hidden = true;
+  const l = addTo;
+  addTo = null;
+  if (l) await listChanged(l, { open: true });
+}
+function placeBirds(l) {
+  const a = areaById(l.from) || areaById(DEFAULT_AREA);
+  return allSpecies.filter((b) => a.ranks[b.id] != null).sort((x, y) => a.ranks[x.id] - a.ranks[y.id]);
+}
+const birdMatch = (q) => (sp) => [...Object.values(sp.names), sp.sci, sp.listName, sp.family].some((v) => (v || '').toLowerCase().includes(q));
+function renderAddBirds() {
+  const q = $('addSearch').value.trim().toLowerCase();
+  const rows = q ? allSpecies.filter(birdMatch(q)) : placeBirds(addTo);
+  const inList = new Set(addTo.birds);
+  $('addBirds').innerHTML = rows.slice(0, 400).map((sp) => `<div class="lb-row">
+      <label><input type="checkbox" data-lb="${sp.id}" ${inList.has(sp.id) ? 'checked' : ''}>
+        <span><b>${esc(nm(sp))}</b><span class="small muted">${esc(sp.family)}</span></span></label>
+      <button class="mini-play" data-lbplay="${sp.id}" aria-label="Play ${esc(nm(sp))}">${PLAY_SVG}</button>
+    </div>`).join('') || '<p class="muted small">No birds match.</p>';
+  const n = addTo.birds.length;
+  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
+  $('addTop20').hidden = !!q || n >= 20;
+}
+$('addSheet').addEventListener('click', (e) => {
+  if (e.target === $('addSheet') || e.target.closest('#addX') || e.target.closest('#addDone')) return closeAddBirds();
+  const p = e.target.closest('[data-lbplay]');
+  if (p) { const r = activeRecs(p.dataset.lbplay)[0]; if (r) playRec(r, p); }
+});
+$('addBirds').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-lb]');
+  if (!cb) return;
+  setInList(addTo, cb.dataset.lb, cb.checked);
+  const n = addTo.birds.length;
+  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
+});
+$('addSearch').addEventListener('input', renderAddBirds);
+$('addTop20').addEventListener('click', () => {
+  const add = placeBirds(addTo).slice(0, 20).map((b) => b.id).filter((id) => !addTo.birds.includes(id));
+  addTo.birds.push(...add);
+  sortListBirds(addTo, add);
+  renderAddBirds();
+});
+
+// Bird page: "+ Add to list" -> your lists with ticks (a bird can be in several).
+function inListsHtml(id) {
+  const n = myLists().filter((l) => l.birds.includes(id)).length;
+  return `<button class="btn ghost block add-to-list" data-tolists="${esc(id)}">${n ? `✓ In ${n} of your lists · change` : '+ Add to list'}</button>`;
+}
+let toListsBird = null;
+function openToLists(id) {
+  toListsBird = id;
+  $('toListsTitle').textContent = nm(byId[id]);
+  renderToLists();
+  $('toListsSheet').hidden = false;
+}
+function renderToLists() {
+  const id = toListsBird;
+  $('toListsBody').innerHTML = myLists().map((l) => `<label class="lb-row"><input type="checkbox" data-tl="${esc(l.id)}" ${l.birds.includes(id) ? 'checked' : ''}>
+      <span><b>${esc(l.name)}</b><span class="small muted">${l.birds.length} ${l.birds.length === 1 ? 'bird' : 'birds'}</span></span></label>`).join('')
+    || '<p class="muted small">No lists yet.</p>';
+}
+async function closeToLists() {
+  $('toListsSheet').hidden = true;
+  if ($('birdSheet').hidden === false && $('birdDetail').dataset.bird === toListsBird) {
+    $('birdDetail').querySelector('[data-tolists]')?.replaceWith(document.createRange().createContextualFragment(inListsHtml(toListsBird)));
+  }
+}
+$('toListsSheet').addEventListener('click', async (e) => {
+  if (e.target === $('toListsSheet') || e.target.closest('#toListsX') || e.target.closest('#toListsDone')) return closeToLists();
+  if (e.target.closest('#toListsNew')) {
+    const l = await newList();
+    if (!l) return;
+    setInList(l, toListsBird, true);
+    save();
+    renderToLists();
+  }
+});
+$('toListsBody').addEventListener('change', async (e) => {
+  const cb = e.target.closest('[data-tl]');
+  if (!cb) return;
+  const l = myLists().find((x) => x.id === cb.dataset.tl);
+  if (!cb.checked && l.birds.length === 1 && currentAreaId() === listAreaId(l)) {
+    cb.checked = true;
+    return toast('It is the last bird of the list you are learning. Delete the list with ▾ at the top instead.');
+  }
+  setInList(l, toListsBird, cb.checked);
+  await listChanged(l);
+  renderToLists();
+});
 
 // The order new birds join your study set (learn.js adds them in `species` order).
 // 'distinct' (default): commonness weighted by how easy the bird is to tell apart by ear
@@ -2789,6 +3106,10 @@ function applyArea() {
     .sort((x, y) => x.rank - y.rank));
   byId = { ...Object.fromEntries(allSpecies.map((b) => [b.id, b])), ...Object.fromEntries(species.map((b) => [b.id, b])) };
   areaIds = new Set(species.map((b) => b.id));
+  // Own list: the rest of the region it was made from fills the answer choices (makeChoices).
+  const fromA = a.list ? a.fromArea : null;
+  fillSpecies = fromA ? allSpecies.filter((b) => fromA.ranks[b.id] != null && !areaIds.has(b.id))
+    .sort((x, y) => fromA.ranks[x.id] - fromA.ranks[y.id]) : [];
   L.realign(S.learn, species, cur?.id); // birds in play follow the current order (learn.js)
 }
 
@@ -3134,6 +3455,7 @@ async function preDownload(n = 20) {
 // ---------- tabs ----------
 
 function showView(name) {
+  document.body.dataset.view = name; // the Learning bar hides on Settings
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === name));
   if (name !== 'study') stopAudio();
@@ -3201,6 +3523,9 @@ const WHATS_NEW = [
     { e: '📥', t: 'Download for offline improved', d: '' },
     { e: '📲', t: 'Install the app', d: 'Tap Install at the top to get its own icon on your home screen.' },
     { e: '💬', t: 'Feedback', d: 'Send us ideas or problems from Settings.' },
+  ] },
+  { v: '2.5.8', items: [
+    { e: '📝', t: 'Your own lists', d: 'Make your own bird lists and keep several places: tap ▾ at the top.' },
   ] },
 ];
 const verNum = (v) => v.split('.').reduce((n, x) => n * 1000 + (+x || 0), 0);
@@ -3720,6 +4045,9 @@ function backStep() {
   if (shown('pwSheet')) return () => $('pwCancel').click();
   if (shown('rateSheet')) return () => $('rateClose').click(); // at "why?" = no reason given
   if (shown('areaSheet')) return () => closeAreaSheet();
+  if (shown('addSheet')) return () => closeAddBirds();
+  if (shown('toListsSheet')) return () => closeToLists();
+  if (shown('switchSheet')) return () => closeSwitch();
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => closeNews();
   if (shown('installSheet')) return () => $('installOk').click();
@@ -3798,7 +4126,10 @@ async function start() {
     else newCard();
     if (back === 'recovery') openPwSheet();
     // After the cloud copy, which may hold an agreement (and seen news) from another device.
-    syncNow({ firstSignIn: !!back }).finally(() => {
+    syncNow({ firstSignIn: !!back }).finally(async () => {
+      // After the cloud copy, which may already hold the copied list.
+      await updateOwner();
+      if (copyPrivateLists()) { applyArea(); renderTop(); }
       checkPrivacy();
       maybeShowNews();
       // Saved for offline before this was remembered with the account (v2.5.1).

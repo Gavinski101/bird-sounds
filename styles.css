@@ -140,6 +140,61 @@ html.compact .install-btn svg { width: 34px; height: 34px; padding: 6px; box-siz
   background: none; color: var(--muted); font-size: 28px; line-height: 1; cursor: pointer;
 }
 .news-x:hover { background: var(--line); }
+
+/* What to learn: places + own lists (v2.5.8) */
+/* The Learning bar: its own full-width line under the title (user: integral to the controls). */
+.top { flex-wrap: wrap; row-gap: 6px; }
+.area-bar {
+  flex: 0 0 100%; display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 9px 14px; border-radius: 12px; border: 2px solid var(--accent);
+  background: var(--accent-soft); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.area-bar b { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ab-k { flex: none; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.ab-v { flex: none; color: var(--accent); font-size: 18px; line-height: 1; }
+.top > .top-sub { flex: 0 0 100%; }
+body[data-view="settings"] .area-bar { display: none; }
+/* Small / zoomed phones: no room for a line of its own, so the bar takes the title's place
+   beside the profile circle (the card must still fit above the tab bar). */
+html.compact .top-text { display: none; }
+html.compact .area-bar { flex: 1 1 0; order: 1; align-self: center; padding: 6px 10px; }
+html.compact .top-actions { order: 2; }
+html.compact .top > .top-sub { order: 3; }
+html.compact .area-bar b { font-size: 15px; }
+html.compact .ab-k { display: none; } /* room for the whole name */
+#switchSheet .sheet, #addSheet .sheet, #toListsSheet .sheet { position: relative; }
+#switchSheet h2, #addSheet h2, #toListsSheet h2 { padding-right: 40px; }
+.sw-head { margin: 14px 0 6px; font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sw-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.sw-opt { flex: 1; min-width: 0; padding-top: 9px; padding-bottom: 9px; }
+.sw-side { flex: none; }
+.sw-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
+.sw-add { margin: 2px 0 4px; }
+.sw-none { margin: 0 0 6px; }
+.sw-menu { display: flex; gap: 8px; margin: -2px 0 8px; }
+.sw-menu .btn { flex: 1; }
+.btn.ghost.danger-text { color: var(--bad); }
+#toListsSheet { z-index: 22; } /* over the bird page */
+#toListsBody .lb-row { cursor: pointer; }
+#toListsBody .lb-row > span { display: grid; }
+#toListsSheet .btn.block { margin-top: 6px; }
+.add-to-list { margin: 10px 0 4px; }
+#birdsTop .btn { margin-bottom: 10px; }
+.mini-play.remove { background: var(--surface-2); color: var(--muted); font-size: 22px; font-weight: 700; line-height: 1; }
+#addTop20 { margin-bottom: 6px; }
+#addTop20[hidden] { display: none; }
+.list-sheet { display: flex; flex-direction: column; height: 88dvh; overflow: hidden; }
+#addSheet .search { margin-bottom: 4px; padding: 10px 12px; }
+.list-birds { flex: 1; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--line); }
+.lb-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line); }
+.lb-row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.lb-row input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.lb-row label > span { display: grid; min-width: 0; }
+.lb-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-row .mini-play { width: 34px; height: 34px; }
+.list-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; }
+.list-foot #listCount { flex: 1; color: var(--muted); }
+.list-foot .btn[hidden] { display: none; }
 .news-item.from-right { animation: newsIn .22s ease-out; }
 .news-item.from-left { animation: newsInL .22s ease-out; }
 @keyframes newsIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
