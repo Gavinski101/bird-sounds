@@ -2,6 +2,7 @@
 <html lang="en" data-theme="original">
 <head>
   <meta charset="utf-8">
+  <meta name="app-version" content="2.5.9"><!-- = VERSION in js/app.js, every release -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bird Sounds</title>
   <meta name="description" content="Learn Southern African birds by their calls.">
@@ -43,7 +44,7 @@
       <span class="fb-badge" id="fbBadge" hidden></span>
     </div>
     <!-- What you are learning: a place or an own list (v2.5.8); opens the switcher -->
-    <button class="area-bar" id="areaBar" type="button"><span class="ab-k">Learning</span><b id="areaBarName">…</b><span class="ab-v" aria-hidden="true">▾</span></button>
+    <button class="area-bar" id="areaBar" type="button"><b id="areaBarName">…</b><svg class="ab-v" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="top-sub" id="topSub">Loading…</div>
   </header>
 
@@ -319,12 +320,16 @@
   </div>
 
   <!-- Region picker (Settings); borrows #areaOpts from the survey -->
-  <!-- What to learn: places used before + own bird lists (v2.5.8) -->
-  <div class="sheet-bg" id="switchSheet" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
-      <button class="news-x" id="switchX" aria-label="Close">&times;</button>
-      <h2 id="switchTitle">What to learn</h2>
-      <div id="switchBody"></div>
+  <!-- What to learn: dropdown under the bar (places + own lists) -->
+  <div class="sw-back" id="switchSheet" hidden><div class="sw-pop" id="switchPop"></div></div>
+
+  <!-- "+ Add" in the dropdown: a place or a new list -->
+  <div class="sheet-bg center" id="addAskSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addAskTitle">
+      <h2 id="addAskTitle">Add</h2>
+      <button class="btn block" id="addAskPlace">A place</button>
+      <button class="btn block" id="addAskList">A new list</button>
+      <button class="btn ghost block" id="addAskCancel">Cancel</button>
     </div>
   </div>
 
@@ -344,13 +349,13 @@
   </div>
 
   <!-- Bird page: which of your lists this bird is in (v2.5.8) -->
-  <div class="sheet-bg" id="toListsSheet" hidden>
+  <div class="sheet-bg center" id="toListsSheet" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="toListsTitle">
       <button class="news-x" id="toListsX" aria-label="Done">&times;</button>
       <p class="sw-head" style="margin-top:0">Add to list</p>
       <h2 id="toListsTitle"></h2>
       <div id="toListsBody"></div>
-      <button class="btn ghost block sw-add" id="toListsNew">+ New list</button>
+      <button class="btn ghost block" id="toListsNew">+ New list</button>
       <button class="btn block" id="toListsDone">Done</button>
     </div>
   </div>

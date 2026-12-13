@@ -2,6 +2,12 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.5.9 (2026-12-13)
+- Fix: right after an update the app could stay stuck on "Loading…" until refreshed by hand; it now refreshes itself.
+- The bar at the top shows just the name and a big arrow. It opens a simple dropdown: a round button per place or list, × to remove one (asks first, progress kept), and "+ Add" for a place or a new list.
+- Birds tab: search sits behind a magnifying glass; on a list, "+ Add bird" at the top right and a × on each bird to take it off the list.
+- "Add to list" on the bird page opens in the middle of the screen.
+
 ## 2.5.8 (2026-12-13)
 - Your own bird lists: tap ▾ next to the name at the top (every tab) to make, rename or delete lists and switch between them. Learn only the birds in a list.
 - Several places: regions you've used stay in the same ▾ menu, one tap away; "+ Add a place" adds more.
