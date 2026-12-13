@@ -174,13 +174,11 @@ html.compact .area-bar b { font-size: 15px; }
 .sw-pick[aria-checked="true"] .sw-radio { border-color: var(--accent); background: radial-gradient(var(--accent) 0 4.5px, transparent 5px); }
 .sw-pick[aria-checked="true"] .sw-name { font-weight: 700; }
 .sw-x { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 24px; cursor: pointer; }
-.sw-line { border: 0; border-top: 1px solid var(--line); margin: 4px 14px; }
-.sw-add { display: block; width: 100%; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.sw-add { display: block; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
+.sw-add:last-child { border-bottom: 0; }
 /* Small centred popups (Add). */
 .sheet-bg.center { align-items: center; padding: 16px; }
 .sheet-bg.center .sheet { border-radius: 20px; max-width: 360px; padding-bottom: 16px; }
-#addAskSheet .btn.block { margin-top: 8px; }
-#addAskSheet .btn.block:first-child { margin-top: 0; }
 #askSheet { z-index: 26; } /* over the dropdown and the bird page's list popup */
 .ask-text { margin: 0 0 12px; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .ask-input { width: 100%; margin-bottom: 14px; font: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }

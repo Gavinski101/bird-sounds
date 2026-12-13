@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.1';
+const VERSION = '2.6.2';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -2238,12 +2238,14 @@ function renderTop() {
 function renderBirds() {
   const q = $('search').value.trim().toLowerCase();
   const match = (sp) => !q || [...Object.values(sp.names), sp.sci, sp.listName, sp.family].some((v) => v.toLowerCase().includes(q));
-  // An own list (v2.5.8): search only searches the list; "+ Add birds" searches every bird.
-  const ownList = areaById(currentAreaId())?.list;
+  // An own list (v2.5.8): search only searches the list; "+ Add bird" searches every bird.
+  // A place (v2.6.2): birds can be taken off it too; "+ Add bird" then brings them back.
+  const edit = editTarget();
+  const ownList = edit && !edit.place ? edit : null;
   $('search').placeholder = ownList ? `Search in ${ownList.name}` : 'Search birds';
-  // Top right (user): a magnifying glass that opens the search box, and "+ Add" on a list.
+  // Top right (user): a magnifying glass that opens the search box, and "+ Add bird".
   $('birdsTop').innerHTML = `<button class="icon-btn ${searchOpen ? 'on' : ''}" data-searchtoggle aria-label="${searchOpen ? 'Close search' : 'Search'}">${SEARCH_SVG}</button>`
-    + (ownList ? '<button class="btn add-btn" data-addbirds>+ Add bird</button>' : '');
+    + (ownList || hiddenOf(edit?.place).size ? '<button class="btn add-btn" data-addbirds>+ Add bird</button>' : '');
   $('search').hidden = !searchOpen;
   let html = '';
   for (const tier of TIER_ORDER) {
@@ -2251,11 +2253,11 @@ function renderBirds() {
     if (!list.length) continue;
     html += `<div class="tier-head">${tier}<span>${list.length} birds</span></div>`;
     for (const sp of list) {
-      html += `<div class="bird-row${ownList ? ' in-list' : ''}" data-bird="${sp.id}" role="button" tabindex="0">
+      html += `<div class="bird-row${edit ? ' in-list' : ''}" data-bird="${sp.id}" role="button" tabindex="0">
         <img src="${esc(thumbUrl(sp))}" alt="" loading="lazy">
         <div class="nm"><div>${esc(nm(sp))}</div><div class="small muted">${chip(L.status(S.learn, sp.id))}${medalChip(sp.id)} ${esc(sp.family)}</div></div>
         <button class="mini-play" data-play="${sp.id}" aria-label="Play ${esc(nm(sp))}">${PLAY_SVG}</button>
-        ${ownList ? `<button class="row-x" data-unlist="${sp.id}" aria-label="Remove ${esc(nm(sp))} from ${esc(ownList.name)}">&times;</button>` : ''}
+        ${edit ? `<button class="row-x" data-unlist="${sp.id}" aria-label="Remove ${esc(nm(sp))} from ${esc(edit.name)}">&times;</button>` : ''}
       </div>`;
     }
   }
@@ -2277,21 +2279,21 @@ $('view-birds').addEventListener('click', async (e) => {
     return;
   }
   if (!e.target.closest('[data-addbirds]')) return;
-  const l = areaById(currentAreaId())?.list;
-  if (l) openAddBirds(l, $('search').value.trim());
+  const t = editTarget();
+  if (t) openAddBirds(t, $('search').value.trim());
 });
 
 $('birdList').addEventListener('click', async (e) => {
   const un = e.target.closest('[data-unlist]');
   if (un) {
     e.stopPropagation();
-    const l = areaById(currentAreaId())?.list;
+    const l = editTarget();
     if (!l) return;
-    if (l.birds.length === 1) return toast('It is the last bird of this list. Delete the list with ▾ at the top instead.');
+    if (l.birds.length === 1) return toast('That is the last bird here.');
     const name = nm(byId[un.dataset.unlist]);
     setInList(l, un.dataset.unlist, false);
     await listChanged(l);
-    return toast(`Removed ${name} from ${l.name}: its progress is kept`);
+    return toast(`Removed ${name} from ${l.name}. Its progress is kept.`);
   }
   const p = e.target.closest('[data-play]');
   if (p) {
@@ -2657,6 +2659,7 @@ $('areaSheet').addEventListener('click', async (e) => {
   if (!ar) return;
   const id = ar.dataset.area;
   closeAreaSheet();
+  if (!placeIds().includes(id) && S.prefs.hidden) delete S.prefs.hidden[id]; // a new place: all its birds
   if (id !== currentAreaId() && await chooseArea(id)) afterSwitch();
   else if (id === currentAreaId()) { rememberPlace(id); save(); }
 });
@@ -2680,6 +2683,19 @@ const visibleAreas = () => [nearArea(), ...areas.filter((a) => !a.private || (is
 
 // v2.5.8: private lists (the owner's 100 birds) become ordinary own lists, once, so they can be
 // edited like anyone's; whoever was learning one carries on with its copy.
+// v2.6.2 (user): everyone gets one small example list, so they can see own lists exist. Once per
+// account (prefs.exampleAdded, synced; deleting it is final): the first 3 birds the app would teach
+// in their region. After the start-up sync, and after the first-open questions for new people.
+function seedExampleList() {
+  if (S.prefs.exampleAdded || !S.prefs.surveyDone) return;
+  const from = isListId(currentAreaId()) ? fromPlace() : currentAreaId();
+  const birds = species.slice(0, 3).map((b) => b.id);
+  if (birds.length < 3) return;
+  S.prefs.lists = [...myLists(), { id: 'example', name: 'Example list', from, birds }];
+  S.prefs.exampleAdded = true;
+  save();
+}
+
 function copyPrivateLists() {
   if (!isOwner || S.prefs.privateCopied) return false;
   for (const a of areas.filter((x) => x.private)) {
@@ -2776,7 +2792,8 @@ async function chooseArea(id) {
     }
   }
   // The region being left is kept too: people who chose it before places existed have none saved.
-  if (!isListId(currentAreaId())) rememberPlace(currentAreaId());
+  // Only one they chose: not the starting default of someone answering the first-open questions.
+  if (S.prefs.area && areaById(S.prefs.area) && !isListId(S.prefs.area)) rememberPlace(S.prefs.area);
   S.prefs.area = id;
   if (!isListId(id)) rememberPlace(id);
   applyArea();
@@ -2810,10 +2827,11 @@ function rememberPlace(id) {
 }
 // The current region always shows, also for people who chose it before places existed.
 function placeIds() {
-  const ids = [...(S.prefs.places || [])];
-  const curId = currentAreaId();
-  if (!isListId(curId) && !ids.includes(curId)) ids.unshift(curId);
-  return ids.filter((id) => areaById(id));
+  const ids = (S.prefs.places || []).filter((id) => areaById(id));
+  const chosen = S.prefs.area && areaById(S.prefs.area) ? S.prefs.area : null; // null: a list just removed
+  const add = chosen ? !isListId(chosen) && chosen : !ids.length && !myLists().length && DEFAULT_AREA;
+  if (add && !ids.includes(add)) ids.unshift(add);
+  return ids;
 }
 
 // The ▾ next to the name at the top (every tab): switch places and lists, add a place, make,
@@ -2834,13 +2852,17 @@ function closeSwitch() { $('switchSheet').hidden = true; }
 
 function renderSwitch() {
   const curId = currentAreaId();
-  const items = [...placeIds().map((id) => ({ id, name: areaById(id).name })),
-    ...myLists().map((l) => ({ id: listAreaId(l), name: l.name, list: true }))];
-  const row = (x, i) => `${x.list && i && !items[i - 1].list ? '<hr class="sw-line">' : ''}<div class="sw-row">
+  const places = placeIds().map((id) => ({ id, name: areaById(id).name }));
+  const lists = myLists().map((l) => ({ id: listAreaId(l), name: l.name }));
+  const many = places.length + lists.length > 1;
+  const row = (x) => `<div class="sw-row">
     <button class="sw-pick" data-sw="${esc(x.id)}" role="radio" aria-checked="${x.id === curId}"><span class="sw-radio"></span><span class="sw-name">${esc(x.name)}</span></button>
-    ${items.length > 1 ? `<button class="sw-x" data-sw-del="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">&times;</button>` : ''}</div>`;
-  $('switchPop').innerHTML = `<div role="radiogroup" aria-label="What to learn">${items.map(row).join('')}</div>`
-    + '<button class="sw-add" id="swAdd">+ Add</button>';
+    ${many ? `<button class="sw-x" data-sw-del="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">&times;</button>` : ''}</div>`;
+  // Each group ends with its own add button (user: no extra "Add what?" popup).
+  $('switchPop').innerHTML = `<div role="radiogroup" aria-label="What to learn">${places.map(row).join('')}`
+    + '<button class="sw-add" id="swAddPlace">+ Add location</button>'
+    + `${lists.map(row).join('')}</div>`
+    + '<button class="sw-add" id="swNewList">+ Create new empty list</button>';
 }
 
 // After switching what to learn: a fresh card on Study, fresh lists on Birds and Progress.
@@ -2900,9 +2922,13 @@ async function removeItem(id) {
   const l = isL && myLists().find((x) => listAreaId(x) === id);
   const name = isL ? l.name : areaById(id).name;
   if (!await ask(isL ? `Delete the list "${name}"? Your progress on its birds is kept.` : `Remove ${name} from your places? Your progress is kept.`, { ok: isL ? 'Delete' : 'Remove', danger: true })) return;
+  const wasCurrent = currentAreaId() === id; // before removing: a removed list no longer resolves
   if (isL) S.prefs.lists = myLists().filter((x) => x.id !== l.id);
-  else S.prefs.places = placeIds().filter((x) => x !== id);
-  if (currentAreaId() === id) {
+  else {
+    S.prefs.places = placeIds().filter((x) => x !== id);
+    if (S.prefs.hidden) delete S.prefs.hidden[id]; // added again later = all its birds back
+  }
+  if (wasCurrent) {
     const next = placeIds().find((x) => x !== id) || myLists().filter((x) => x.birds.length).map(listAreaId)[0] || DEFAULT_AREA;
     S.prefs.area = next; // chooseArea would remember the removed place again
     if (await chooseArea(next)) afterSwitch();
@@ -2913,7 +2939,8 @@ async function removeItem(id) {
 $('switchSheet').addEventListener('click', async (e) => {
   const del = e.target.closest('[data-sw-del]');
   if (del) { closeSwitch(); return removeItem(del.dataset.swDel); }
-  if (e.target.closest('#swAdd')) { closeSwitch(); $('addAskSheet').hidden = false; return; }
+  if (e.target.closest('#swAddPlace')) { closeSwitch(); return openAreaSheet(); }
+  if (e.target.closest('#swNewList')) { closeSwitch(); const l = await newList(); if (l) openAddBirds(l); return; }
   const sw = e.target.closest('[data-sw]');
   closeSwitch(); // a tap outside the dropdown closes it too
   if (!sw) return;
@@ -2921,21 +2948,13 @@ $('switchSheet').addEventListener('click', async (e) => {
   if (l && !l.birds.length) return openAddBirds(l); // nothing to learn yet: add birds first
   if (sw.dataset.sw !== currentAreaId() && await chooseArea(sw.dataset.sw)) afterSwitch();
 });
-// "+ Add": a place, or a new empty list (then its birds).
-$('addAskSheet').addEventListener('click', async (e) => {
-  const t = e.target.closest('button');
-  if (e.target !== $('addAskSheet') && !t) return;
-  $('addAskSheet').hidden = true;
-  if (t?.id === 'addAskPlace') openAreaSheet();
-  if (t?.id === 'addAskList') { const l = await newList(); if (l) openAddBirds(l); }
-});
 $('areaBar').addEventListener('click', openSwitch);
 
 // A list's birds changed. The list being learnt: new birds join, removed ones wait (progress
 // kept); a new list switches to it once it has birds.
 async function listChanged(l, { open = false } = {}) {
   save();
-  if (currentAreaId() === listAreaId(l)) {
+  if (currentAreaId() === (l.place || listAreaId(l))) {
     applyArea();
     L.ensurePool(S.learn, species);
     if (cur && !areaIds.has(cur.id)) cur = null;
@@ -2951,8 +2970,26 @@ function sortListBirds(l, added) {
   l.birds.sort((x, y) => rk(x) - rk(y));
 }
 function setInList(l, id, on) {
-  if (on && !l.birds.includes(id)) { l.birds.push(id); sortListBirds(l, [id]); }
+  if (l.place) { // a place: remember the birds taken off it (prefs.hidden, synced)
+    const h = hiddenOf(l.place);
+    if (on) h.delete(id); else h.add(id);
+    S.prefs.hidden = { ...(S.prefs.hidden || {}), [l.place]: [...h] };
+    if (!h.size) delete S.prefs.hidden[l.place];
+  }
+  if (on && !l.birds.includes(id)) { l.birds.push(id); if (!l.place) sortListBirds(l, [id]); }
   if (!on) l.birds = l.birds.filter((x) => x !== id);
+}
+
+// v2.6.2 (user): birds can be taken off a place too; removing the place and adding it again
+// brings them all back.
+function hiddenOf(placeId) { return new Set((placeId && S.prefs.hidden?.[placeId]) || []); }
+// What the Birds tab edits: the own list being learnt, or the place (its birds minus hidden ones).
+function editTarget() {
+  const a = areaById(currentAreaId());
+  if (!a) return null;
+  if (a.list) return a.list;
+  const h = hiddenOf(a.id);
+  return { place: a.id, name: a.name, from: a.id, birds: Object.keys(a.ranks).filter((id) => knownIds.has(id) && !h.has(id)) };
 }
 
 // "Add birds" screen: search every bird, ▶ to hear it, tick to add. With no search it shows the
@@ -2980,7 +3017,8 @@ function placeBirds(l) {
 const birdMatch = (q) => (sp) => [...Object.values(sp.names), sp.sci, sp.listName, sp.family].some((v) => (v || '').toLowerCase().includes(q));
 function renderAddBirds() {
   const q = $('addSearch').value.trim().toLowerCase();
-  const rows = q ? allSpecies.filter(birdMatch(q)) : placeBirds(addTo);
+  // A place only offers its own birds; a list can take any bird.
+  const rows = addTo.place ? placeBirds(addTo).filter((sp) => !q || birdMatch(q)(sp)) : q ? allSpecies.filter(birdMatch(q)) : placeBirds(addTo);
   const inList = new Set(addTo.birds);
   $('addBirds').innerHTML = rows.slice(0, 400).map((sp) => `<div class="lb-row">
       <label><input type="checkbox" data-lb="${sp.id}" ${inList.has(sp.id) ? 'checked' : ''}>
@@ -2988,7 +3026,7 @@ function renderAddBirds() {
       <button class="mini-play" data-lbplay="${sp.id}" aria-label="Play ${esc(nm(sp))}">${PLAY_SVG}</button>
     </div>`).join('') || '<p class="muted small">No birds match.</p>';
   const n = addTo.birds.length;
-  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
+  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'}`;
 }
 $('addSheet').addEventListener('click', (e) => {
   if (e.target === $('addSheet') || e.target.closest('#addX') || e.target.closest('#addDone')) return closeAddBirds();
@@ -2998,9 +3036,10 @@ $('addSheet').addEventListener('click', (e) => {
 $('addBirds').addEventListener('change', (e) => {
   const cb = e.target.closest('[data-lb]');
   if (!cb) return;
+  if (!cb.checked && addTo.birds.length === 1) { cb.checked = true; return toast('That is the last bird here.'); }
   setInList(addTo, cb.dataset.lb, cb.checked);
   const n = addTo.birds.length;
-  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'} in the list`;
+  $('addCount').textContent = `${n} ${n === 1 ? 'bird' : 'birds'}`;
 });
 $('addSearch').addEventListener('input', renderAddBirds);
 
@@ -3123,8 +3162,9 @@ function applyArea() {
   if (!a || !birdCount(a)) a = areaById(DEFAULT_AREA); // e.g. Near me before the location is known
   area = a.name;
   areaTotal = a.totalSpecies;
+  const hidden = a.list ? new Set() : hiddenOf(a.id); // birds taken off this place (v2.6.2)
   species = learnOrder(allSpecies
-    .filter((b) => a.ranks[b.id] != null)
+    .filter((b) => a.ranks[b.id] != null && !hidden.has(b.id))
     .map((b) => ({ ...b, rank: a.ranks[b.id], tier: tierFor(a.ranks[b.id]) }))
     .sort((x, y) => x.rank - y.rank));
   byId = { ...Object.fromEntries(allSpecies.map((b) => [b.id, b])), ...Object.fromEntries(species.map((b) => [b.id, b])) };
@@ -3860,6 +3900,7 @@ async function finishSurvey() {
     if (!ok) return;
     applyLevel(surveyPick.level);
     S.prefs.surveyDone = true;
+    seedExampleList();
     save();
     $('survey').hidden = true;
     newCard();
@@ -4072,7 +4113,6 @@ function backStep() {
   if (shown('toListsSheet')) return () => closeToLists();
   if (shown('switchSheet')) return () => closeSwitch();
   if (shown('askSheet')) return () => closeAsk(false);
-  if (shown('addAskSheet')) return () => { $('addAskSheet').hidden = true; };
   if (shown('birdSheet')) return () => $('birdClose').click();
   if (shown('newsSheet')) return () => closeNews();
   if (shown('installSheet')) return () => $('installOk').click();
@@ -4155,6 +4195,7 @@ async function start() {
       // After the cloud copy, which may already hold the copied list.
       await updateOwner();
       if (copyPrivateLists()) { applyArea(); renderTop(); }
+      seedExampleList();
       checkPrivacy();
       maybeShowNews();
       // Saved for offline before this was remembered with the account (v2.5.1).

@@ -2,6 +2,13 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.2 (2026-12-13)
+- Everyone gets a small "Example list" (3 easy birds of their region) to show that own lists are possible. Deleting it is final.
+- Places: birds can be taken off a place with × on the Birds tab; "+ Add bird" ticks them back. Removing the place and adding it again brings all its birds back.
+- Dropdown: "+ Add location" under the places and "+ Create new empty list" under the lists (no extra popup).
+- Fix: deleting the list you were on left it showing at the top; you now move to your last place (or your next list).
+- Fix: new users found "Southern Africa" among their places without choosing it.
+
 ## 2.6.1 (2026-12-13)
 - Adding birds to a list: the "Add the 20 commonest" button is gone.
 
