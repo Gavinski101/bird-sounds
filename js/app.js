@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.4';
+const VERSION = '2.6.5';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -3491,9 +3491,8 @@ async function updateOfflineInfo() {
     const cache = await caches.open(MEDIA_CACHE);
     const items = offlineItems();
     let got = 0;
-    let barred = 0; // from a site that doesn't allow saving (v2.6.4)
+    let barred = 0; // from a site that doesn't allow saving (v2.6.4): not counted as missing; 'x of y saved' says enough (user)
     for (const it of items) if (savedEnough(await cache.match(it.url), it)) got++; else if (refused(it.url)) barred++;
-    const note = barred ? ` ${barred} sounds can't be saved for offline use (xeno-canto doesn't allow it); they play when you're online.` : '';
     let size = '';
     if (navigator.storage?.estimate) {
       const est = await navigator.storage.estimate();
@@ -3510,11 +3509,11 @@ async function updateOfflineInfo() {
     const all = got + barred >= items.length;
     const mb = offlineMB(items.filter((it) => !refused(it.url)));
     $('offlineInfo').textContent = S.prefs.offline && !dlWanted() && !all
-      ? `Not saved on this phone. Tap Download to save them (about ${mb} MB, best on Wi-Fi).${note}`
+      ? `Not saved on this phone. Tap Download to save them (about ${mb} MB, best on Wi-Fi).`
       : got
         ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.`
-          + (all ? ' New birds are saved as they are added.' : rest) + note
-        : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${mb} MB). New birds are then saved as they are added.${note}`;
+          + (all ? ' New birds are saved as they are added.' : rest)
+        : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${mb} MB). New birds are then saved as they are added.`;
     $('dlMobile').checked = lsGet(DL_MOBILE) === '1';
     $('dlCancel').hidden = !(bg || downloading || (dlWanted() && !all));
   } catch {
