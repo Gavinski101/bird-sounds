@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.3';
+const VERSION = '2.6.4';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -1098,7 +1098,7 @@ async function playRec(r, button) {
   const saved = await caches.open(MEDIA_CACHE).then((c) => c.match(r.file)).catch(() => null);
   if (seq !== playSeq) return;
   const kept = !saved && (sessionPlayers.get(r.file) || preloads.get(r.file));
-  if (kept || (!saved && !wantWhole(r) && navigator.onLine)) {
+  if (kept || (!saved && (!wantWhole(r) || refused(r.file)) && navigator.onLine)) {
     if (kept) {
       sessionPlayers.delete(r.file);
       preloads.delete(r.file);
@@ -1207,6 +1207,14 @@ function logLoad({ key, file }, ms) {
   const dev = matchMedia('(pointer: coarse)').matches ? 'm' : 'd';
   if (ms > WAITED_MS) { p[dev + 'w'] = (p[dev + 'w'] || 0) + 1; p[dev + 't'] = (p[dev + 't'] || 0) + Math.round(ms); } else p[dev + 'p'] = (p[dev + 'p'] || 0) + 1;
   if (fileSizes.has(file)) p.sz = fileSizes.get(file);
+  // Per day and app version (v2.6.4), so report 16 shows whether a change made sounds start
+  // sooner: lp/lw = all first plays straight away / waited, xp/xw = those from xeno-canto,
+  // ip/iw iPhone or iPad, np/nw Android, dp/dw anything else (computers).
+  const d = ((S.learn.days ||= {})[new Date().toLocaleDateString('en-CA')] ||= { a: 0, m: 0 });
+  const k = ms > WAITED_MS ? 'w' : 'p';
+  const plat = isIOS ? 'i' : /Android/i.test(navigator.userAgent) ? 'n' : 'd';
+  for (const g of ['l', plat, ...(hostOf(file) === 'xeno-canto.org' ? ['x'] : [])]) d[g + k] = (d[g + k] || 0) + 1;
+  d.v = VERSION;
   save();
 }
 onAudio('pause', () => {
@@ -1416,8 +1424,37 @@ function warmRec(r) {
     if (old !== audio) { old.removeAttribute('src'); old.load(); }
   }
 }
-// Get a recording ready ahead of time: whole download when small, else a hidden player.
-const prepRec = (r) => (r ? (wantWhole(r) ? cacheRec(r) : (warmRec(r), Promise.resolve(true))) : Promise.resolve(false));
+// A site that refuses our downloads (v2.6.4): xeno-canto stopped sending the header that lets
+// other sites fetch its files (seen 2026-12-14), so downloads ahead and offline saving failed for
+// every recording without our own copy, and each card retried them. After 2 refusals in a row the
+// site is remembered for a day on this device: its recordings are then preloaded by a hidden player
+// instead (tested: the browser plays them from its own cache afterwards) and offline saving skips
+// them. After a day it is tried again, so if the site allows it again everything works as before.
+const REFUSED_KEY = 'bird-sounds-refused';
+const REFUSED_MS = 24 * 3600e3;
+const hostOf = (url) => { try { return new URL(url, location.href).host; } catch { return ''; } };
+let refusedHosts = {};
+try { refusedHosts = JSON.parse(localStorage.getItem(REFUSED_KEY)) || {}; } catch { /* none yet */ }
+const refusedRun = {}; // host -> refusals in a row this session
+const refused = (url) => { const h = hostOf(url); return h !== location.host && Date.now() < (refusedHosts[h] || 0); };
+function noteFetch(url, e) {
+  const h = hostOf(url);
+  if (h === location.host) return;
+  if (!e) { refusedRun[h] = 0; return; } // it worked
+  if (e.name !== 'TypeError' || !navigator.onLine) return; // stopped by us or offline: not a refusal
+  refusedRun[h] = (refusedRun[h] || 0) + 1;
+  if (refusedRun[h] < 2) return; // one could be a network hiccup
+  refusedHosts[h] = Date.now() + REFUSED_MS;
+  try { localStorage.setItem(REFUSED_KEY, JSON.stringify(refusedHosts)); } catch { /* storage full */ }
+}
+// Get a recording ready ahead of time: whole download when small, else a hidden player. From a
+// refusing site only when warm is set (the hidden player usually loads the whole file, so only
+// this card's sound and the likeliest next bird's, to spare mobile data).
+const prepRec = (r, warm = true) => {
+  if (!r) return Promise.resolve(false);
+  if (refused(r.file)) { if (warm) warmRec(r); return Promise.resolve(warm); }
+  return wantWhole(r) ? cacheRec(r) : (warmRec(r), Promise.resolve(true));
+};
 // v2.0.2: long recordings only need their playing part, so they're downloaded too (that part),
 // on every phone; the hidden players are only left for recordings with a set range.
 // Downloads ahead wait while a sound is still loading, so they don't slow it down (v1.9.5).
@@ -1434,7 +1471,7 @@ function partBytes(r, total) {
 }
 
 function cacheRec(r, whole = false) {
-  if (!r) return Promise.resolve(false);
+  if (!r || refused(r.file)) return Promise.resolve(false);
   if (loads.has(r.file)) return loads.get(r.file).done;
   const st = { got: 0, total: 0, ctrl: new AbortController() };
   st.done = (async () => {
@@ -1442,7 +1479,9 @@ function cacheRec(r, whole = false) {
       const cache = await caches.open(MEDIA_CACHE);
       if (await cache.match(r.file)) return true;
       if (!navigator.onLine) return false;
-      const res = await fetch(r.file, { mode: 'cors', signal: st.ctrl.signal });
+      let res;
+      try { res = await fetch(r.file, { mode: 'cors', signal: st.ctrl.signal }); } catch (e) { noteFetch(r.file, e); throw e; }
+      noteFetch(r.file);
       if (!res.ok) return false;
       st.total = +res.headers.get('content-length') || 0;
       if (st.total) fileSizes.set(r.file, st.total);
@@ -1532,9 +1571,9 @@ async function prefetchSoon() {
   tasks.push(async () => {
     if (card.stage === 'compare') return;
     await loadAllRecs(card.id);
-    if (cur === card) await prepRec(cardRecs()[card.recIdx + 1]);
+    if (cur === card) await prepRec(cardRecs()[card.recIdx + 1], false);
   });
-  for (const [id, level] of likelyNext(slow ? 8 : 4)) {
+  for (const [n, [id, level]] of [...likelyNext(slow ? 8 : 4)].entries()) {
     tasks.push(async () => {
       let r = activeRecs(id)[0];
       if (level > 1) {
@@ -1543,7 +1582,7 @@ async function prefetchSoon() {
         if (plan?.level !== level) { plan = { level, recs: levelRecs(id, level) }; planned.set(id, plan); }
         r = plan.recs[0];
       }
-      await prepRec(r);
+      await prepRec(r, n === 0);
       const ph = byId[id]?.photo?.url;
       if (ph) new Image().src = ph; // its answer photo too (the service worker keeps it)
     });
@@ -3323,6 +3362,7 @@ async function missingItems(items) {
   const out = [];
   for (const it of items) {
     if (savedEnough(await cache.match(it.url), it)) continue;
+    if (refused(it.url)) continue; // that site doesn't allow saving: plays when online
     if (!it.audio) {
       const hit = await seen.match(it.url);
       if (hit) { await cache.put(it.url, hit); continue; }
@@ -3351,9 +3391,12 @@ async function saveItems(list, progress) {
     const it = list[i];
     progress?.((i + 1) / list.length);
     await quietTurn(); // never slow down the sound you're waiting for
+    if (refused(it.url)) continue; // found out during this run
     try {
       // CORS for photos too (iNat's bucket allows it): an opaque copy counts as ~7 MB of quota.
-      const res = await fetch(it.url, { mode: 'cors', headers: rangeFor(it) });
+      let res;
+      try { res = await fetch(it.url, { mode: 'cors', headers: rangeFor(it) }); } catch (e) { noteFetch(it.url, e); throw e; }
+      noteFetch(it.url);
       if (!res.ok) throw new Error(res.status);
       await saveFetched(cache, it.url, res, it);
     } catch { failed++; }
@@ -3448,7 +3491,9 @@ async function updateOfflineInfo() {
     const cache = await caches.open(MEDIA_CACHE);
     const items = offlineItems();
     let got = 0;
-    for (const it of items) if (savedEnough(await cache.match(it.url), it)) got++;
+    let barred = 0; // from a site that doesn't allow saving (v2.6.4)
+    for (const it of items) if (savedEnough(await cache.match(it.url), it)) got++; else if (refused(it.url)) barred++;
+    const note = barred ? ` ${barred} sounds can't be saved for offline use (xeno-canto doesn't allow it); they play when you're online.` : '';
     let size = '';
     if (navigator.storage?.estimate) {
       const est = await navigator.storage.estimate();
@@ -3462,14 +3507,16 @@ async function updateOfflineInfo() {
       : autoDlOk() ? ' The rest saves by itself while the app is open.'
       : wifi === false ? ' Waiting for Wi-Fi to save the rest (or tick the box below).'
       : ' Tap Download to save the rest.';
-    $('offlineInfo').textContent = S.prefs.offline && !dlWanted() && got < items.length
-      ? `Not saved on this phone. Tap Download to save them (about ${offlineMB(items)} MB, best on Wi-Fi).`
+    const all = got + barred >= items.length;
+    const mb = offlineMB(items.filter((it) => !refused(it.url)));
+    $('offlineInfo').textContent = S.prefs.offline && !dlWanted() && !all
+      ? `Not saved on this phone. Tap Download to save them (about ${mb} MB, best on Wi-Fi).${note}`
       : got
         ? `${got} of ${items.length} sounds and photos for your ${offlineBirds().length} study birds in ${area} saved on this device${size}.`
-          + (got >= items.length ? ' New birds are saved as they are added.' : rest)
-        : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${offlineMB(items)} MB). New birds are then saved as they are added.`;
+          + (all ? ' New birds are saved as they are added.' : rest) + note
+        : `Save the sounds and photos of the ${offlineBirds().length} birds in play for ${area}, so the app works without signal (about ${mb} MB). New birds are then saved as they are added.${note}`;
     $('dlMobile').checked = lsGet(DL_MOBILE) === '1';
-    $('dlCancel').hidden = !(bg || downloading || (dlWanted() && got < items.length));
+    $('dlCancel').hidden = !(bg || downloading || (dlWanted() && !all));
   } catch {
     $('offlineInfo').textContent = "Offline saving isn't available in this browser.";
   }

@@ -6,7 +6,9 @@
 -- Includes medal checks (v2.0.3): how often mastered birds are missed at the next medal's level.
 -- Includes by_app_version / per_day (v2.2.6): learning right %, medal-check miss %, birds newly mastered
 -- and answers per mastered bird, per app version, to see whether each change helped. Days before
--- v2.2.6 have no version or right/wrong split ("before 2.2.6").
+-- v2.2.6 have no version or right/wrong split ("before 2.2.6"). From v2.6.4 also sounds_percent_waited
+-- (a card's first play that took over 0.6 s to start), the same for xeno-canto recordings only, and per
+-- iPhone / Android / computer.
 -- Includes most_skipped_recordings (v2.4.5, with voters / bad votes from v2.4.6: snippet 21 must be run first).
 -- Includes feedback (v2.4.3, snippet 19 must be run first): totals and the latest 20 messages.
 -- Tip: click the json cell and copy it, or paste it to Claude to read.
@@ -27,7 +29,12 @@ days as (
   select p.user_id, d.key::date as day, coalesce((d.value->>'a')::int, 0) as answers, coalesce((d.value->>'m')::int, 0) as mastered,
          coalesce((d.value->>'r')::int, 0) as rights, coalesce((d.value->>'w')::int, 0) as wrongs,
          coalesce((d.value->>'cr')::int, 0) as check_rights, coalesce((d.value->>'cw')::int, 0) as check_wrongs,
-         coalesce((d.value->>'nm')::int, 0) as new_mastered, coalesce(d.value->>'v', 'before 2.2.6') as version
+         coalesce((d.value->>'nm')::int, 0) as new_mastered, coalesce(d.value->>'v', 'before 2.2.6') as version,
+         coalesce((d.value->>'lp')::int, 0) as plays_ready, coalesce((d.value->>'lw')::int, 0) as plays_waited,
+         coalesce((d.value->>'xp')::int, 0) as xc_ready, coalesce((d.value->>'xw')::int, 0) as xc_waited,
+         coalesce((d.value->>'ip')::int, 0) as iphone_ready, coalesce((d.value->>'iw')::int, 0) as iphone_waited,
+         coalesce((d.value->>'np')::int, 0) as android_ready, coalesce((d.value->>'nw')::int, 0) as android_waited,
+         coalesce((d.value->>'dp')::int, 0) as computer_ready, coalesce((d.value->>'dw')::int, 0) as computer_waited
   from p cross join lateral jsonb_each(case when jsonb_typeof(p.data->'learn'->'days') = 'object' then p.data->'learn'->'days' else '{}'::jsonb end) d
   where d.key ~ '^\d{4}-\d{2}-\d{2}$'
 ),
@@ -53,7 +60,17 @@ select jsonb_build_object(
         'learning_percent_right', round(100.0 * sum(rights) / nullif(sum(rights + wrongs), 0), 1),
         'check_percent_wrong', round(100.0 * sum(check_wrongs) / nullif(sum(check_rights + check_wrongs), 0), 1),
         'new_mastered', sum(new_mastered),
-        'answers_per_new_mastered', round(sum(answers)::numeric / nullif(sum(new_mastered), 0), 1)) as x
+        'answers_per_new_mastered', round(sum(answers)::numeric / nullif(sum(new_mastered), 0), 1),
+        'sounds_timed', sum(plays_ready + plays_waited),
+        'sounds_percent_waited', round(100.0 * sum(plays_waited) / nullif(sum(plays_ready + plays_waited), 0), 1),
+        'xeno_canto_sounds', sum(xc_ready + xc_waited),
+        'xeno_canto_percent_waited', round(100.0 * sum(xc_waited) / nullif(sum(xc_ready + xc_waited), 0), 1),
+        'iphone_sounds', sum(iphone_ready + iphone_waited),
+        'iphone_percent_waited', round(100.0 * sum(iphone_waited) / nullif(sum(iphone_ready + iphone_waited), 0), 1),
+        'android_sounds', sum(android_ready + android_waited),
+        'android_percent_waited', round(100.0 * sum(android_waited) / nullif(sum(android_ready + android_waited), 0), 1),
+        'computer_sounds', sum(computer_ready + computer_waited),
+        'computer_percent_waited', round(100.0 * sum(computer_waited) / nullif(sum(computer_ready + computer_waited), 0), 1)) as x
       from days group by version) y),
 
   'per_day', (select coalesce(jsonb_agg(x order by x->>'day' desc), '[]') from (
@@ -61,7 +78,9 @@ select jsonb_build_object(
         'people', count(distinct user_id), 'answers', sum(answers),
         'learning_percent_right', round(100.0 * sum(rights) / nullif(sum(rights + wrongs), 0), 1),
         'check_percent_wrong', round(100.0 * sum(check_wrongs) / nullif(sum(check_rights + check_wrongs), 0), 1),
-        'new_mastered', sum(new_mastered)) as x
+        'new_mastered', sum(new_mastered),
+        'sounds_percent_waited', round(100.0 * sum(plays_waited) / nullif(sum(plays_ready + plays_waited), 0), 1),
+        'xeno_canto_percent_waited', round(100.0 * sum(xc_waited) / nullif(sum(xc_ready + xc_waited), 0), 1)) as x
       from days where day > current_date - 21 group by day) y),
 
   'progress_per_person', (select coalesce(jsonb_agg(x order by (x->>'answered')::int desc), '[]') from (

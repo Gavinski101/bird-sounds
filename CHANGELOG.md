@@ -2,6 +2,12 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.4 (2026-12-14)
+- xeno-canto no longer lets other sites download its files ahead of time, so its recordings could only start loading when play was pressed and could not be saved offline. When a site refuses twice, this device remembers it for a day: the current and next sound are preloaded by a hidden player instead (the browser then plays them from its own cache), and offline saving skips them and says so. After a day it is tried again.
+- Fix: the offline download retried refused recordings on every card.
+- Sound start times are counted per day and app version (all, xeno-canto only, iPhone / Android / computer) for report 16.
+- 124 more short copies (medal-check recordings).
+
 ## 2.6.3 (2026-12-14)
 - Faster sounds: a recording with our short copy is now chosen over one of about the same rating that has to stream from xeno-canto (around George 87% of study recordings, was 52%).
 - Faster silver/gold checks: our copies are played first. More copies (about 4 per bird for checks) are being added over the coming days.
