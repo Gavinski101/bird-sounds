@@ -1,5 +1,5 @@
 -- Saved in the Supabase SQL editor as "22 - Recording scores cached". Safe to run more than once.
--- Run it as ONE block (Run all). Supersedes 21 (move 21 to the archive / delete it from the SQL editor).
+-- Run it as ONE block (Run all). Supersedes 21 (in supabase/_archive).
 
 -- Found 2026-12-14: rec_scores() (snippet 21) was failing with "canceling statement due to statement
 -- timeout" for every app user: it totals every account's recordings on each call, and the app's role
