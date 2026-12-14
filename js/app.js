@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.2';
+const VERSION = '2.6.3';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
@@ -733,10 +733,14 @@ function levelRecs(id, level) {
   const others = all.filter((r) => !study.has(recKey(r)));
   let pick = level >= 3 ? others.slice() : others.filter((r) => !r.q || r.q === 'A' || r.q === 'B').slice(0, SILVER_SET);
   if (pick.length < 2) pick = others.length ? others.slice() : all.slice(); // too few: whatever there is
+  // Our short copies (v2.6.3) always take part and come first: the rest stream from xeno-canto,
+  // which made check cards slow to start.
+  const keys = new Set(pick.map(recKey));
+  pick = [...others.filter((r) => r.clip && !keys.has(recKey(r))), ...pick];
   const picked = new Set(pick.map(recKey));
-  // Random, but quick ones first: slow-to-start (shared load times) and long (> 90 s, big
-  // files) recordings go after the others (v1.7.9).
-  const heavy = (r) => slowShared(r) * 2 + (bigRec(r) ? 2 : 0) + ((r.secs || 0) > 90 ? 1 : 0);
+  // Random, but quick ones first: copies, then the rest; slow-to-start (shared load times) and
+  // long (> 90 s, big files) recordings go after the others (v1.7.9).
+  const heavy = (r) => (r.clip ? 0 : 10) + slowShared(r) * 2 + (bigRec(r) ? 2 : 0) + ((r.secs || 0) > 90 ? 1 : 0);
   return [...shuffle(pick).sort((a, b) => heavy(a) - heavy(b)), ...all.filter((r) => !picked.has(recKey(r)))];
 }
 
@@ -760,12 +764,16 @@ const recStars = (r) => {
     - slowShared(r) * 1.5 // slow to start for the people who played it (0-1.5)
     - (bigRec(r) ? 1 : 0); // big file: slow to download
 };
+// A recording with our short copy wins over one of about the same rating without (v2.6.3): the copy
+// starts at once, the other streams from xeno-canto. Your own rating still decides when you gave one.
+const CLIP_PREF = 0.5;
+const studyStars = (r) => recStars(r) + (r.clip && !recPref(r).stars ? CLIP_PREF : 0);
 function activeRecs(id) {
   const all = [...(calls[id] || []), ...pickedExtras(id)];
   const ok = all.filter((r) => !isOff(r));
   return (ok.length ? ok : all)
     .map((r, i) => ({ r, i }))
-    .sort((a, b) => recStars(b.r) - recStars(a.r) || a.i - b.i)
+    .sort((a, b) => studyStars(b.r) - studyStars(a.r) || a.i - b.i)
     .slice(0, 2)
     .map((x) => x.r);
 }

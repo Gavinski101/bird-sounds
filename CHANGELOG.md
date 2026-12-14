@@ -2,6 +2,11 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.3 (2026-12-14)
+- Faster sounds: a recording with our short copy is now chosen over one of about the same rating that has to stream from xeno-canto (around George 87% of study recordings, was 52%).
+- Faster silver/gold checks: our copies are played first. More copies (about 4 per bird for checks) are being added over the coming days.
+- Found: the shared recording scores timed out on the server, so ratings, flags and load times from others were not reaching anyone. Fixed by SQL snippet 22 (cached every 15 minutes).
+
 ## 2.6.2 (2026-12-13)
 - Everyone gets a small "Example list" (3 easy birds of their region) to show that own lists are possible. Deleting it is final.
 - Places: birds can be taken off a place with × on the Birds tab; "+ Add bird" ticks them back. Removing the place and adding it again brings all its birds back.

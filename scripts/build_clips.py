@@ -19,6 +19,13 @@ normal user), resume where they stopped, and stop at the first sign of being ref
   python scripts/build_clips.py --sample             # 20 test birds: fetch + all test encodings + comparison page
   python scripts/build_clips.py --fetch [--limit N]  # download originals into _cache/xc_orig/
   python scripts/build_clips.py --encode             # AAC 48 kbps copies into clips/ + data/clips.json
+  python scripts/build_clips.py --extras [--limit N] # copies for silver/gold checks (see below), then --encode (lists them in clips.json)
+
+Extras (2026-12-14): silver/gold checks play a bird's OTHER recordings, which almost never had a copy, so
+they streamed from xeno-canto and were slow. Per bird, EXTRA_PER_BIRD more allowed recordings, chosen
+like the app's silver set (A/B quality, nearest to South Africa, few background birds, not long), commonest
+birds first. Only the start of each file is requested (Range, enough for 12 s), encoded at once and the
+partial original deleted, so _cache/ doesn't grow; if the start was too short the whole file is fetched.
 
 Chosen encoding (user 2026-12-10, by ear): AAC 48 kbps mono, 12 s with a 0.4 s fade-out. 32 kbps
 sounded the same except Cape White-eye; 48 is the comfortable margin. AAC plays on every phone.
@@ -42,6 +49,10 @@ TEST = ROOT / '_cache' / 'clip_test'
 LOGS = ROOT / '_logs'
 CLIP_SECS = 12
 ALLOWED = ('CC BY-NC-SA', 'CC BY-SA', 'CC BY-NC', 'CC BY', 'CC0')  # never ND
+EXTRA_PER_BIRD = 4
+HEAD_BYTES = 1_000_000  # 12 s of a 320 kbps mp3 is ~480 KB; WAV may need the whole file (checked after encoding)
+SA_POINT = (-29.0, 25.0)
+Q_KM = {'A': 0, 'B': 150}  # same weights as the app's nearScore
 UA = 'BirdSoundsApp-build/1.0 (free non-commercial learning app; one file at a time)'
 # Test encodings: (name, ffmpeg args, extension)
 ENCODINGS = [
@@ -72,13 +83,18 @@ def shared_scores():
     key = re.search(r"SUPABASE_KEY = '([^']+)'", cfg).group(1)
     req = urllib.request.Request(f'{url}/rest/v1/rpc/rec_scores', data=b'{}', method='POST',
                                  headers={'apikey': key, 'Content-Type': 'application/json'})
-    for attempt in range(5):  # Supabase sometimes answers 500 once; a retry a minute later works
+    saved = ROOT / '_cache' / 'rec_scores.json'
+    for attempt in range(3):  # Supabase sometimes answers 500 once; a retry a minute later works
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
-                return {x['rec']: x for x in json.load(r)}
+                out = {x['rec']: x for x in json.load(r)}
+            saved.write_text(json.dumps(out), encoding='utf-8')
+            return out
         except Exception as e:
-            if attempt == 4:
-                raise
+            if attempt == 2:
+                # rec_scores timed out for weeks before snippet 22 cached it: carry on with the last copy
+                log(f'shared scores unavailable ({e}): using {"the last saved copy" if saved.exists() else "none (votes not checked)"}')
+                return json.loads(saved.read_text(encoding='utf-8')) if saved.exists() else {}
             log(f'shared scores failed ({e}), retrying in 60 s')
             time.sleep(60)
 
@@ -184,6 +200,7 @@ def main():
     ap.add_argument('--sample', action='store_true')
     ap.add_argument('--fetch', action='store_true')
     ap.add_argument('--encode', action='store_true')
+    ap.add_argument('--extras', action='store_true')
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--delay', type=float, default=15)
     a = ap.parse_args()
@@ -191,12 +208,18 @@ def main():
     picks = plan(scores)
     recs = [r for rs in picks.values() for r in rs]
     print(f'{len(picks)} birds, {len(recs)} recordings allowed and not voted bad; {sum(1 for r in recs if (ORIG / (str(r["xc"]) + ".mp3")).exists())} already downloaded')
+    if a.extras and a.plan:
+        items = extras_plan(scores, picks)
+        print(f'{len(items)} extra recordings, {sum(1 for _, r in items if (CLIPS / (str(r["xc"]) + ".m4a")).exists())} already copied')
+        return 0
+    if a.extras:
+        return fetch_extras(extras_plan(scores, picks), a.delay, a.limit)
     if a.encode:
         made = 0
         for r in recs:
             src = ORIG / f"{r['xc']}.mp3"
             dst = CLIPS / f"{r['xc']}.m4a"
-            if src.exists() and not (dst.exists() and dst.stat().st_size > 1000):  # empty = an earlier failed try
+            if scores and src.exists() and not (dst.exists() and dst.stat().st_size > 1000):  # empty = an earlier failed try; no scores = can't tell voted-bad ones, only rebuild the list
                 try:
                     encode(src, dst, CLIP_ARGS)
                     made += 1
@@ -204,7 +227,9 @@ def main():
                     dst.unlink(missing_ok=True)
                     log(f'  could not encode XC{r["xc"]}: left out')
         manifest = {}
-        secs = {str(r['xc']): r['secs'] for rs in json.loads((ROOT / 'data' / 'calls.json').read_text(encoding='utf-8')).values() for r in rs if r.get('xc')}
+        secs = {str(r['xc']): r['secs'] for f in (ROOT / 'data' / 'recs').glob('*.json')
+                for r in json.loads(f.read_text(encoding='utf-8')) if r.get('xc') and r.get('secs')}
+        secs.update({str(r['xc']): r['secs'] for rs in json.loads((ROOT / 'data' / 'calls.json').read_text(encoding='utf-8')).values() for r in rs if r.get('xc')})
         for f in sorted(CLIPS.glob('*.m4a')):
             manifest[f.stem] = {'s': min(CLIP_SECS, secs.get(f.stem, CLIP_SECS))}
         (ROOT / 'data' / 'clips.json').write_text(json.dumps(manifest, separators=(',', ':')), encoding='utf-8')
@@ -236,6 +261,95 @@ def main():
             if a.limit and done >= a.limit:
                 break
         log(f'done: {done} downloaded this run')
+
+
+def km(lat, lon):
+    import math
+    la1, lo1 = map(math.radians, SA_POINT)
+    la2, lo2 = math.radians(lat), math.radians(lon)
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def extras_plan(scores, picks):
+    """(bird, recording) pairs to copy for silver/gold checks, commonest birds first."""
+    areas = json.loads((ROOT / 'data' / 'areas.json').read_text(encoding='utf-8'))['areas']
+    ranks = next(a for a in areas if a['id'] == 'all')['ranks']
+    study = {r['xc'] for rs in picks.values() for r in rs}
+    items = []
+    for f in sorted((ROOT / 'data' / 'recs').glob('*.json'), key=lambda f: ranks.get(f.stem, 9999)):
+        recs = json.loads(f.read_text(encoding='utf-8'))
+        ok = [r for r in recs if r.get('xc') and r['xc'] not in study and r.get('q') in Q_KM and licence_ok(r.get('lic'))
+              and 3 <= (r.get('secs') or 0) <= 180 and not bad(scores.get(str(r['xc'])))]
+        score = lambda r: ((km(r['lat'], r['lon']) if r.get('lat') is not None else 3000) + Q_KM[r['q']]
+                           + 40 * (r.get('bg') or 0) + (150 if (r.get('secs') or 0) > 30 else 0))
+        items += [(f.stem, r) for r in sorted(ok, key=score)[:EXTRA_PER_BIRD]]
+    return items
+
+
+def secs_of(path):
+    out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(path)],
+                         capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def get(xc, head):
+    headers = {'User-Agent': UA}
+    if head:
+        headers['Range'] = f'bytes=0-{HEAD_BYTES - 1}'
+    req = urllib.request.Request(f'https://xeno-canto.org/{xc}/download', headers=headers)
+    with urllib.request.urlopen(req, timeout=120) as res:
+        ctype = res.headers.get('content-type', '')
+        data = res.read()
+    if 'text/html' in ctype or len(data) < 1000:
+        raise RuntimeError(f'xeno-canto answered with a page instead of audio for XC{xc} ({ctype}): stopping, not retrying')
+    return data
+
+
+def fetch_extras(items, delay, limit):
+    """Copy each extra recording: fetch the start, encode, delete the original (resumes: skips existing copies)."""
+    ORIG.mkdir(parents=True, exist_ok=True)
+    have = lambda r: (CLIPS / f"{r['xc']}.m4a").exists() and (CLIPS / f"{r['xc']}.m4a").stat().st_size > 1000
+    todo = [(b, r) for b, r in items if not have(r)]
+    log(f'extras start: {len(items) - len(todo)} of {len(items)} already copied, {len(todo)} to go, one every {delay:g} s')
+    done = 0
+    for i, (bird, r) in enumerate(todo, 1):
+        xc = r['xc']
+        src, dst = ORIG / f'{xc}.extra', CLIPS / f'{xc}.m4a'
+        try:
+            src.write_bytes(get(xc, True))
+            want = min(CLIP_SECS, r.get('secs') or CLIP_SECS) - 0.5
+            try:
+                encode(src, dst, CLIP_ARGS)
+                short = secs_of(dst) < want
+            except subprocess.CalledProcessError:
+                short = True
+            if short:  # the start wasn't enough (e.g. WAV): whole file
+                time.sleep(delay)
+                src.write_bytes(get(xc, False))
+                encode(src, dst, CLIP_ARGS)
+        except RuntimeError as e:
+            log(f'STOPPED: {e}')
+            return 3
+        except Exception as e:  # network hiccup or bad file: note it, carry on (retried next run)
+            dst.unlink(missing_ok=True)
+            log(f'  failed XC{xc} {bird}: {e}')
+            time.sleep(delay)
+            continue
+        finally:
+            src.unlink(missing_ok=True)
+        done += 1
+        left = (len(todo) - i) * (delay + 2) / 60
+        log(f'  {len(items) - len(todo) + i}/{len(items)}  XC{xc}  {bird}  {dst.stat().st_size // 1024} KB  ~{left // 60:.0f} h {left % 60:.0f} min left')
+        if limit and done >= limit:
+            break
+        time.sleep(delay)
+    log(f'extras done: {done} copied this run')
+    return 0
+
 
 if __name__ == '__main__':
     sys.exit(main())
