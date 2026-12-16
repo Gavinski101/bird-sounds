@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.7 (2026-12-16)
+- The last 1,274 short copies for medal checks (3,803 copies in all, about 4 extra per bird).
+
 ## 2.6.6 (2026-12-16)
 - 905 more short copies (medal-check recordings), so more silver/gold checks start at once.
 

@@ -5,7 +5,7 @@ import { OWNER_HASHES } from './config.js';
 // Version shown faintly at the bottom of the screen. Bump it with SHELL in sw.js on every release
 // and add a line to CHANGELOG.md. Each release adds 0.0.1; after x.y.9 comes x.(y+1).0.
 // 1.0.0 = first public version (2026-11-12).
-const VERSION = '2.6.6';
+const VERSION = '2.6.7';
 // Right after a release the server can still hand out the old page for a few minutes while the
 // script is already new; the new script then breaks on the old page (stuck on "Loading…", seen
 // 2026-12-13). The page carries its own version, so reload once to get matching copies.
