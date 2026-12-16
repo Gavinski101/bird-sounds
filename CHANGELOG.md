@@ -2,6 +2,9 @@
 
 Each release adds 0.0.1 (1.0.8, 1.0.9, then 1.1.0). 1.0.0 is the first public version.
 
+## 2.6.6 (2026-12-16)
+- 905 more short copies (medal-check recordings), so more silver/gold checks start at once.
+
 ## 2.6.5 (2026-12-14)
 - Settings → Offline: just "x of y saved"; the long note about recordings that can't be saved is gone.
 - More short copies (medal-check recordings).
