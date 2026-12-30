@@ -11,6 +11,7 @@
 -- iPhone / Android / computer.
 -- Includes most_skipped_recordings (v2.4.5, with voters / bad votes from v2.4.6: snippet 21 must be run first).
 -- Includes feedback (v2.4.3, snippet 19 must be run first): totals and the latest 20 messages.
+-- Includes lists (v2.5.8+): how many people made their own lists, removed birds from a place or use several places.
 -- Tip: click the json cell and copy it, or paste it to Claude to read.
 with
 everyone as (select * from public.progress),
@@ -53,6 +54,25 @@ select jsonb_build_object(
       select jsonb_build_object('week', date_trunc('week', day)::date, 'active_people', count(distinct user_id),
                                 'answers', sum(answers), 'mastered_by_week_end', max(mastered)) as w -- days.m = birds mastered so far that day
       from days where day > current_date - 63 group by date_trunc('week', day)) x),
+
+  -- Own lists and places (v2.5.8+). Everyone gets the 3-bird 'example' list once (v2.6.2), so it only counts when changed.
+  'lists', (select jsonb_build_object(
+      'made_own_list', count(distinct l.user_id) filter (where l.lst->>'id' <> 'example'),
+      'own_lists', count(*) filter (where l.lst->>'id' <> 'example'),
+      'own_list_sizes', (select coalesce(jsonb_agg(n order by n desc), '[]') from (
+          select jsonb_array_length(case when jsonb_typeof(x.value->'birds') = 'array' then x.value->'birds' else '[]'::jsonb end) as n
+          from p cross join lateral jsonb_array_elements(case when jsonb_typeof(p.data->'prefs'->'lists') = 'array' then p.data->'prefs'->'lists' else '[]'::jsonb end) x
+          where x.value->>'id' <> 'example') s),
+      'changed_example_list', count(distinct l.user_id) filter (where l.lst->>'id' = 'example' and (l.lst->>'name' <> 'Example list'
+          or jsonb_array_length(case when jsonb_typeof(l.lst->'birds') = 'array' then l.lst->'birds' else '[]'::jsonb end) <> 3)),
+      'learning_a_list_now', (select count(*) from p where p.data->'prefs'->>'area' like 'list:%'),
+      'removed_birds_from_a_place', (select count(*) from p where jsonb_typeof(p.data->'prefs'->'hidden') = 'object'
+          and exists (select 1 from jsonb_each(p.data->'prefs'->'hidden') h where jsonb_typeof(h.value) = 'array' and jsonb_array_length(h.value) > 0)),
+      'used_2_or_more_places', (select count(*) from p where jsonb_typeof(p.data->'prefs'->'places') = 'array'
+          and jsonb_array_length(p.data->'prefs'->'places') > 1))
+    from (select p.user_id, x.value as lst
+          from p cross join lateral jsonb_array_elements(case when jsonb_typeof(p.data->'prefs'->'lists') = 'array' then p.data->'prefs'->'lists' else '[]'::jsonb end) x
+          where jsonb_typeof(x.value) = 'object') l),
 
   'by_app_version', (select coalesce(jsonb_agg(x order by x->>'first_day'), '[]') from (
       select jsonb_build_object('version', version, 'first_day', min(day), 'last_day', max(day),
